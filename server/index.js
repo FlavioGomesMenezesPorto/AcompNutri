@@ -1,6 +1,8 @@
 require('./env')
 const express = require('express')
 const cors = require('cors')
+const helmet = require('helmet')
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit')
 const { pool, migrate, waitForDatabase } = require('./db')
 const { requireAuth } = require('./auth')
 const { HttpError } = require('./util')
@@ -8,18 +10,43 @@ const { HttpError } = require('./util')
 const app = express()
 const port = Number(process.env.PORT || 3000)
 
+const producao = process.env.NODE_ENV === 'production'
+
 app.disable('x-powered-by')
 app.set('trust proxy', 1)
 
+// Cabeçalhos de segurança. A API só devolve JSON, então a CSP pode ser a mais fechada possível.
+app.use(helmet({
+  contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+  crossOriginResourcePolicy: { policy: 'cross-origin' }, // o site e o app ficam em outra origem
+}))
+
 // CORS_ORIGIN: origens separadas por vírgula. O app Android (Capacitor) usa https://localhost.
-// Vazio = qualquer origem (só para desenvolvimento).
+// Vazio = qualquer origem, mas só em desenvolvimento; em produção, vazio = nenhuma origem
+// (um esquecimento na configuração não pode abrir a API para qualquer site).
 const origens = (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean)
-app.use(cors(origens.length ? { origin: origens } : undefined))
-app.use(express.json({ limit: '200kb' }))
+if (producao && !origens.length) console.warn('AVISO: CORS_ORIGIN vazio em produção — nenhum site poderá chamar a API.')
+app.use(cors(origens.length ? { origin: origens } : producao ? { origin: false } : undefined))
 
 // Para o monitor (UptimeRobot etc.) manter a API acordada: não toca no banco,
 // assim o Neon continua desligando sozinho quando ninguém usa o app.
+// Fica antes do limite de requisições para o monitor nunca ser bloqueado.
 app.get('/api/ping', (req, res) => res.json({ status: 'ok' }))
+
+// Limite de requisições por IP. No Render o tráfego passa pela Cloudflare, que grava o IP real
+// do visitante em cf-connecting-ip (e sobrescreve qualquer valor enviado pelo cliente).
+const ipDoCliente = (req) => ipKeyGenerator(req.get('cf-connecting-ip') || req.ip || '')
+const limite = (minutos, max) => rateLimit({
+  windowMs: minutos * 60_000, limit: max,
+  standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: ipDoCliente,
+  message: { error: 'Muitas requisições. Aguarde um pouco e tente de novo.' },
+})
+app.use('/api', limite(1, Number(process.env.RATE_LIMIT_POR_MINUTO || 300)))
+// criar coisas é mais raro que ler/marcar: um teto menor contra abuso (ex.: criar milhares de pacientes)
+app.post(['/api/pacientes', '/api/pacientes/:id/habitos', '/api/compromissos', '/api/me/profissional'], limite(15, 100))
+
+app.use(express.json({ limit: '200kb' }))
 
 app.get('/api/health', async (req, res) => {
   try {

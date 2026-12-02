@@ -52,6 +52,24 @@ services:
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
+      # Segurança. A CSP lista de onde o site pode carregar coisas; se trocar o projeto do
+      # Supabase ou o endereço da API, atualize o connect-src. (O app Android não usa estes
+      # cabeçalhos: os arquivos vão dentro do APK.)
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://urkftcnpguehbeezmohu.supabase.co https://acompnutri-api.onrender.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=()
     envVars:
       - key: NODE_VERSION
         value: "22"

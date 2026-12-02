@@ -75,6 +75,15 @@ test('ping responde sem login (para o monitor manter a API acordada)', async () 
   const r = await fetch(base + '/api/ping')
   assert.equal(r.status, 200)
   assert.deepEqual(await r.json(), { status: 'ok' })
+  assert.equal(r.headers.get('ratelimit'), null) // o monitor nunca é contado no limite
+})
+
+test('cabeçalhos de segurança e limite de requisições', async () => {
+  const r = await fetch(base + '/api/me')
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff')
+  assert.match(r.headers.get('content-security-policy'), /default-src 'none'/)
+  assert.equal(r.headers.get('x-powered-by'), null)
+  assert.match(r.headers.get('ratelimit') ?? '', /r=\d+/)
 })
 
 test('sem token ou com token falso → 401', async () => {
