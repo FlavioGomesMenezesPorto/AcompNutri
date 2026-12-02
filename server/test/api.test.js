@@ -71,6 +71,12 @@ after(async () => {
 
 const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 
+test('ping responde sem login (para o monitor manter a API acordada)', async () => {
+  const r = await fetch(base + '/api/ping')
+  assert.equal(r.status, 200)
+  assert.deepEqual(await r.json(), { status: 'ok' })
+})
+
 test('sem token ou com token falso → 401', async () => {
   assert.equal((await fetch(base + '/api/me')).status, 401)
   const r = await fetch(base + '/api/me', { headers: { authorization: 'Bearer abc.def.ghi' } })

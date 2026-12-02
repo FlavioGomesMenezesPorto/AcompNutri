@@ -17,6 +17,10 @@ const origens = (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).
 app.use(cors(origens.length ? { origin: origens } : undefined))
 app.use(express.json({ limit: '200kb' }))
 
+// Para o monitor (UptimeRobot etc.) manter a API acordada: não toca no banco,
+// assim o Neon continua desligando sozinho quando ninguém usa o app.
+app.get('/api/ping', (req, res) => res.json({ status: 'ok' }))
+
 app.get('/api/health', async (req, res) => {
   try {
     await pool.query('select 1')
