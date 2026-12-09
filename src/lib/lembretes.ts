@@ -96,14 +96,8 @@ export async function pedirPermissao(): Promise<Permissao> {
   return display === 'granted' ? 'concedida' : 'negada'
 }
 
-/** Android 12+: o horário exato precisa de autorização; sem ela o lembrete pode atrasar alguns minutos. */
-export async function horarioExatoPermitido(): Promise<boolean> {
-  if (!temNotificacoes()) return true
-  try { return (await (await plugin()).checkExactNotificationSetting()).exact_alarm === 'granted' } catch { return true }
-}
-export async function abrirAjusteHorarioExato() {
-  if (temNotificacoes()) await (await plugin()).changeExactNotificationSetting().catch(() => {})
-}
+// Sem "alarme exato" de propósito: a Play Store só libera essa permissão para apps de
+// despertador/agenda. Os lembretes usam o alarme normal do Android (pode atrasar alguns minutos).
 
 /**
  * Apaga os lembretes agendados e agenda de novo conforme a configuração.
@@ -124,7 +118,7 @@ export async function aplicarLembretes(c: ConfigLembretes) {
 
   const agenda = (id: number, hora: string, title: string, body: string) => {
     const [h, m] = hora.split(':').map(Number)
-    return { id, title, body, channelId: CANAL, smallIcon: 'ic_stat_lembrete', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }
+    return { id, title, body, channelId: CANAL, smallIcon: 'ic_stat_lembrete', isExactNotification: false, schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }
   }
 
   const notifications = [
@@ -159,7 +153,7 @@ export async function testarNotificacao() {
   await LN.schedule({
     notifications: [{
       id: ID_AGUA + 199, title: 'Teste do AcompNutri ✅', body: 'Se você está vendo isto, os lembretes estão funcionando.',
-      channelId: CANAL, smallIcon: 'ic_stat_lembrete', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
+      channelId: CANAL, smallIcon: 'ic_stat_lembrete', isExactNotification: false, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
     }],
   })
 }
@@ -172,7 +166,6 @@ export async function diagnostico(): Promise<string[]> {
   const linhas: string[] = []
   const p = await verificarPermissao().catch(() => 'erro')
   linhas.push(p === 'concedida' ? '✅ Permissão de notificação: liberada' : `❌ Permissão de notificação: ${p}`)
-  linhas.push((await horarioExatoPermitido()) ? '✅ Alarmes e lembretes (horário exato): liberado' : '⚠️ Alarmes e lembretes: não liberado (pode atrasar)')
   try {
     const canal = (await LN.listChannels()).channels.find((c) => c.id === CANAL)
     linhas.push(!canal ? '⚠️ Canal de lembretes ainda não criado (salve os lembretes)'
