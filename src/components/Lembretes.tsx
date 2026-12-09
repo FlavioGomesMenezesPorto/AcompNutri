@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, Droplets, Plus, Trash2, UtensilsCrossed, Smartphone, AlarmClock } from 'lucide-react'
+import { Bell, BellOff, BellRing, Droplets, Plus, Trash2, UtensilsCrossed, Smartphone, AlarmClock } from 'lucide-react'
 import { ehApp } from '../lib/nativo'
 import {
-  INTERVALOS_AGUA, abrirAjusteHorarioExato, aplicarLembretes, clonar, explicarErro, horarioExatoPermitido, horariosAgua, lerConfig,
+  INTERVALOS_AGUA, abrirAjusteHorarioExato, aplicarLembretes, clonar, diagnostico, explicarErro, testarNotificacao, horarioExatoPermitido, horariosAgua, lerConfig,
   pedirPermissao, salvarConfig, totalPorDia, verificarPermissao, type ConfigLembretes, type Permissao,
 } from '../lib/lembretes'
 import { toast } from './ui'
@@ -16,6 +16,22 @@ export function Lembretes() {
   const [exato, setExato] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [alterado, setAlterado] = useState(false)
+  const [diag, setDiag] = useState<string[] | null>(null)
+  const [testando, setTestando] = useState(false)
+
+  async function testar() {
+    setTestando(true)
+    try {
+      await testarNotificacao()
+      toast('Notificação de teste chega em 5 segundos. Pode até fechar o app.')
+    } catch (e) {
+      console.error(e)
+      toast(explicarErro(e), true)
+    } finally {
+      setDiag(await diagnostico().catch((e) => ['Erro no diagnóstico: ' + explicarErro(e)]))
+      setTestando(false)
+    }
+  }
 
   useEffect(() => {
     verificarPermissao().then(setPermissao).catch(() => setPermissao('indisponivel'))
@@ -142,6 +158,15 @@ export function Lembretes() {
               : <span className="text-nao">O horário de parar tem que ser depois do horário de começar.</span>}
           </p>
         </div>
+      </div>
+
+      {/* teste + diagnóstico: para descobrir por que um lembrete não toca */}
+      <div className="card p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm text-stone-600">Não está recebendo? Faça um teste: chega uma notificação em 5 segundos.</p>
+          <button className="btn-outline" disabled={testando} onClick={testar}><BellRing size={15} />{testando ? 'Testando…' : 'Testar agora'}</button>
+        </div>
+        {diag && <ul className="mt-3 space-y-1 rounded-lg bg-stone-50 p-3 text-xs text-stone-700">{diag.map((l) => <li key={l}>{l}</li>)}</ul>}
       </div>
 
       <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-3 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-lg backdrop-blur">

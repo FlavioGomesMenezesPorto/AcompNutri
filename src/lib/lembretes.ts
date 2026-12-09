@@ -146,3 +146,44 @@ export async function sincronizarLembretes() {
     await aplicarLembretes(c)
   } catch { /* sem lembretes não impede usar o app */ }
 }
+
+/** Dispara uma notificação de teste daqui a 5 segundos. */
+export async function testarNotificacao() {
+  if (!temNotificacoes()) throw new Error('not implemented')
+  const LN = await plugin()
+  if ((await verificarPermissao()) !== 'concedida' && (await pedirPermissao()) !== 'concedida') throw new Error('LNOT-0005 not enabled')
+  await LN.createChannel({
+    id: CANAL, name: 'Lembretes da dieta e da água', description: 'Horários das refeições e de beber água',
+    importance: 4, visibility: 1, vibration: true,
+  }).catch(() => {})
+  await LN.schedule({
+    notifications: [{
+      id: ID_AGUA + 199, title: 'Teste do AcompNutri ✅', body: 'Se você está vendo isto, os lembretes estão funcionando.',
+      channelId: CANAL, smallIcon: 'ic_stat_lembrete', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
+    }],
+  })
+}
+
+/** Situação das notificações neste celular, para descobrir por que um lembrete não toca. */
+export async function diagnostico(): Promise<string[]> {
+  if (!ehApp) return ['Aberto pelo site: lembretes só funcionam no app Android.']
+  if (!temNotificacoes()) return ['❌ Esta versão do app não tem o recurso de notificações (instale o APK novo).']
+  const LN = await plugin()
+  const linhas: string[] = []
+  const p = await verificarPermissao().catch(() => 'erro')
+  linhas.push(p === 'concedida' ? '✅ Permissão de notificação: liberada' : `❌ Permissão de notificação: ${p}`)
+  linhas.push((await horarioExatoPermitido()) ? '✅ Alarmes e lembretes (horário exato): liberado' : '⚠️ Alarmes e lembretes: não liberado (pode atrasar)')
+  try {
+    const canal = (await LN.listChannels()).channels.find((c) => c.id === CANAL)
+    linhas.push(!canal ? '⚠️ Canal de lembretes ainda não criado (salve os lembretes)'
+      : canal.importance === 0 ? '❌ Canal "Lembretes" desativado nas configurações do Android' : '✅ Canal de lembretes ativo')
+  } catch { /* listChannels indisponível */ }
+  try {
+    const pend = (await LN.getPending()).notifications.filter((n) => n.id >= ID_REFEICAO && n.id < ID_AGUA + 199)
+    const salvos = totalPorDia(lerConfig())
+    linhas.push(`${pend.length === salvos && salvos > 0 ? '✅' : pend.length ? '⚠️' : '❌'} Lembretes agendados no Android: ${pend.length} (configurados: ${salvos})`)
+  } catch (e) {
+    linhas.push('❌ Não consegui ler os lembretes agendados: ' + explicarErro(e))
+  }
+  return linhas
+}
