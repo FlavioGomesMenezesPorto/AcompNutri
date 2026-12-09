@@ -16,6 +16,10 @@ const config: CapacitorConfig = {
       showSpinner: false,
       androidScaleType: 'CENTER_CROP',
     },
+    LocalNotifications: {
+      smallIcon: 'ic_stat_lembrete', // android/app/src/main/res/drawable/ic_stat_lembrete.xml
+      iconColor: '#5f7f64',
+    },
     StatusBar: {
       backgroundColor: '#ffffff',
       style: 'LIGHT',

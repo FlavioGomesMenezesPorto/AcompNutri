@@ -2,7 +2,7 @@
 // (hábitos, resumo do mês, observações, consultas: nutricionista e o próprio paciente)
 const { Router } = require('express')
 const { one, many, query } = require('../db')
-const { v, erro, hoje, mesParam, exigirProfissional, acessoPaciente, exigirProfDoPaciente } = require('../util')
+const { v, erro, hoje, mesParam, somarDias, exigirProfissional, acessoPaciente, exigirProfDoPaciente } = require('../util')
 
 const r = Router()
 
@@ -201,6 +201,43 @@ r.put('/:id/observacoes', async (req, res) => {
     [paciente.id, inicio, texto],
   )
   res.json(o)
+})
+
+/* ================= diário (observação de cada dia) ================= */
+
+const HUMORES = ['otimo', 'bom', 'regular', 'dificil']
+
+/** Todas as observações diárias do mês: [{ data, humor, texto, updated_at }] */
+r.get('/:id/diario', async (req, res) => {
+  const { paciente } = await acessoPaciente(req, req.params.id)
+  const { inicio, fim } = mesParam(req.query.mes)
+  res.json(await many(
+    `select data, humor, texto, updated_at from observacoes_dia
+      where paciente_id = $1 and data between $2 and $3 order by data`,
+    [paciente.id, inicio, fim],
+  ))
+})
+
+/** Grava (ou apaga, se vier vazio) a observação de um dia: { humor, texto } */
+r.put('/:id/diario/:data', async (req, res) => {
+  const { paciente, papel } = await acessoPaciente(req, req.params.id)
+  if (papel !== 'paciente') throw erro(403, 'O diário é escrito pelo próprio paciente.')
+  const data = v.data(req.params.data, 'data', { obrigatorio: true })
+  if (data > somarDias(hoje(), 1)) throw erro(400, 'Não é possível escrever sobre dias futuros.')
+  const humor = v.opcao(req.body.humor, 'humor', HUMORES, null)
+  const texto = typeof req.body.texto === 'string' ? req.body.texto.trim() : ''
+  if (texto.length > 2000) throw erro(400, 'A observação do dia passou de 2000 caracteres.')
+
+  if (!humor && !texto) {
+    await query('delete from observacoes_dia where paciente_id = $1 and data = $2', [paciente.id, data])
+    return res.json({ data, humor: null, texto: '', updated_at: null })
+  }
+  res.json(await one(
+    `insert into observacoes_dia (paciente_id, data, humor, texto, updated_at) values ($1, $2, $3, $4, now())
+     on conflict (paciente_id, data) do update set humor = excluded.humor, texto = excluded.texto, updated_at = now()
+     returning data, humor, texto, updated_at`,
+    [paciente.id, data, humor, texto],
+  ))
 })
 
 /* ================= consultas do paciente ================= */

@@ -1,9 +1,10 @@
 // Relatório mensal em PDF — gerado no próprio aparelho (funciona no site e no app Android,
 // onde a impressão do navegador não existe). No app, abre o "Compartilhar" do Android.
+import { parseISO } from 'date-fns'
 import { diasDoMes, fmt, habitoAtivoEm, hoje, nomeMes, ymd } from './datas'
 import type { EstatHabito } from './habitos'
-import type { Compromisso, Habito, ResumoMensal, StatusRegistro } from './types'
-import { STATUS, TIPOS } from './types'
+import type { Compromisso, DiaDiario, Habito, ResumoMensal, StatusRegistro } from './types'
+import { HUMORES, STATUS, TIPOS } from './types'
 import { ehApp } from './nativo'
 
 export type DadosRelatorio = {
@@ -19,6 +20,7 @@ export type DadosRelatorio = {
   observacoes: string
   resumo: ResumoMensal | null // só entra se compartilhado
   consultas: Compromisso[]
+  diario: Record<string, DiaDiario> // observação de cada dia
 }
 
 const VERDE: [number, number, number] = [95, 127, 100]
@@ -129,7 +131,7 @@ export async function gerarRelatorioPdf(d: DadosRelatorio) {
   }
 
   // observações do paciente
-  titulo('Observações do paciente')
+  titulo('Observações do mês')
   paragrafo(d.observacoes.trim() || 'Sem observações neste mês.')
 
   // avaliação do nutricionista (só se compartilhada)
@@ -171,7 +173,136 @@ export async function gerarRelatorioPdf(d: DadosRelatorio) {
     y = fimTabela() + 8
   }
 
-  // rodapé em todas as páginas
+  // resumo dia a dia (página própria): hábitos do dia + como foi + observação
+  const hjR = hoje()
+  const diasResumo = diasDoMes(d.mes).map(ymd).filter((x) => x <= hjR)
+  if (diasResumo.length) {
+    doc.addPage(); y = 16
+    titulo('Resumo dia a dia')
+    autoTable(doc, {
+      startY: y + 2, margin: { left: L, right: L },
+      head: [['Dia', 'Hábitos', 'Como foi', 'Observação do dia']],
+      body: diasResumo.map((x) => {
+        const { ok, total } = placarDia(d.habitos, d.registros, x)
+        const o = d.diario[x]
+        return [`${fmt(x, 'dd/MM')} ${SEMANA[parseISO(x).getDay()]}`, total ? `${ok}/${total}` : '—', o?.humor ? HUMORES[o.humor].label : '—', o?.texto || '']
+      }),
+      styles: { fontSize: 8.5, cellPadding: 1.6, valign: 'top' },
+      headStyles: { fillColor: VERDE },
+      columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 17, halign: 'center' }, 2: { cellWidth: 19 } },
+      didParseCell: (c) => {
+        if (c.section !== 'body' || c.column.index !== 2) return
+        const h = Object.values(HUMORES).find((m) => m.label === c.cell.raw)
+        if (h) { c.cell.styles.textColor = hexRgb(h.cor); c.cell.styles.fontStyle = 'bold' }
+      },
+    })
+    y = fimTabela() + 8
+  }
+
+  rodape(doc)
+  const nome = `relatorio-${fmt(d.mes, 'yyyy-MM')}-${slug(d.paciente)}.pdf`
+  await entregarPdf(doc, nome, `Relatório ${nomeMes(d.mes)}`)
+}
+
+/* ---------- PDF de um dia ---------- */
+
+export type DadosDia = {
+  paciente: string
+  profissional?: string
+  data: string
+  habitos: Habito[]
+  registros: Record<string, StatusRegistro>
+  dia: DiaDiario | null
+}
+
+export async function gerarPdfDia(d: DadosDia) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const L = 12, W = 210 - 2 * L
+
+  doc.setFillColor(...VERDE).rect(0, 0, 210, 26, 'F')
+  doc.setTextColor(255).setFont('helvetica', 'normal').setFontSize(9)
+  doc.text('RESUMO DO DIA · ACOMPNUTRI', L, 9)
+  doc.setFont('helvetica', 'bold').setFontSize(16).text(d.paciente, L, 17)
+  doc.setFont('helvetica', 'normal').setFontSize(10)
+  const dataLonga = fmt(d.data, "EEEE, d 'de' MMMM 'de' yyyy")
+  doc.text(dataLonga.charAt(0).toUpperCase() + dataLonga.slice(1), 210 - L, 11, { align: 'right' })
+  if (d.profissional) doc.text(`Nutricionista: ${d.profissional}`, 210 - L, 17, { align: 'right' })
+  let y = 36
+
+  const { ok, total } = placarDia(d.habitos, d.registros, d.data)
+  const humor = d.dia?.humor ? HUMORES[d.dia.humor] : null
+  const kpis: [string, string, [number, number, number]?][] = [
+    ['Hábitos cumpridos', total ? `${ok} de ${total}` : '—'],
+    ['Aproveitamento', total ? `${Math.round((ok / total) * 100)}%` : '—'],
+    ['Como foi o dia', humor?.label ?? '—', humor ? hexRgb(humor.cor) : undefined],
+  ]
+  const kw = W / 3
+  kpis.forEach(([k, v, cor], i) => {
+    const x = L + i * kw
+    doc.setDrawColor(225).setFillColor(248, 249, 246).roundedRect(x, y, kw - 3, 17, 2, 2, 'FD')
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...CINZA).text(k, x + 3, y + 5.5)
+    doc.setFont('helvetica', 'bold').setFontSize(14)
+    if (cor) doc.setTextColor(...cor); else doc.setTextColor(40)
+    doc.text(v, x + 3, y + 13)
+  })
+  y += 26
+
+  const ativos = d.habitos.filter((h) => habitoAtivoEm(h, d.data))
+  doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(40).text('Hábitos do dia', L, y)
+  autoTable(doc, {
+    startY: y + 3, margin: { left: L, right: L },
+    head: [['Hábito', 'Meta', 'Resultado']],
+    body: ativos.length
+      ? ativos.map((h) => {
+        const s = d.registros[`${h.id}|${d.data}`]
+        return [h.nome, h.meta ?? '', s === 'ok' ? 'Consegui' : s === 'nao' ? 'Não consegui' : 'Sem marcação']
+      })
+      : [['Nenhum hábito neste dia', '', '']],
+    styles: { fontSize: 10, cellPadding: 2.2 },
+    headStyles: { fillColor: VERDE },
+    columnStyles: { 2: { cellWidth: 36, halign: 'center', fontStyle: 'bold' } },
+    didParseCell: (c) => {
+      if (c.section !== 'body' || c.column.index !== 2) return
+      if (c.cell.raw === 'Consegui') { c.cell.styles.fillColor = OK; c.cell.styles.textColor = 255 }
+      if (c.cell.raw === 'Não consegui') { c.cell.styles.fillColor = NAO; c.cell.styles.textColor = 255 }
+    },
+  })
+  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
+
+  doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(40).text('Observação do dia', L, y)
+  y += 1.5
+  doc.setFont('helvetica', 'normal').setFontSize(10.5).setTextColor(60)
+  const texto = d.dia?.texto?.trim() || 'Sem observação neste dia.'
+  for (const linha of doc.splitTextToSize(texto, W) as string[]) {
+    if (y > 280) { doc.addPage(); y = 16 }
+    y += 5.2; doc.text(linha, L, y)
+  }
+
+  rodape(doc)
+  await entregarPdf(doc, `resumo-dia-${d.data}-${slug(d.paciente)}.pdf`, `Resumo do dia ${fmt(d.data, 'dd/MM')}`)
+}
+
+/* ---------- utilidades ---------- */
+
+/** Quantos hábitos ativos no dia foram cumpridos. */
+export function placarDia(habitos: Habito[], registros: Record<string, StatusRegistro>, data: string) {
+  const ativos = habitos.filter((h) => habitoAtivoEm(h, data))
+  return { ok: ativos.filter((h) => registros[`${h.id}|${data}`] === 'ok').length, total: ativos.length }
+}
+
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
+const hexRgb = (hex: string): [number, number, number] =>
+  [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
+
+const slug = (nome: string) => nome.split(' ')[0]!.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
+
+type Doc = InstanceType<typeof import('jspdf').jsPDF>
+
+/** Rodapé em todas as páginas. */
+function rodape(doc: Doc) {
+  const L = 12
   const paginas = doc.getNumberOfPages()
   for (let i = 1; i <= paginas; i++) {
     doc.setPage(i)
@@ -179,14 +310,15 @@ export async function gerarRelatorioPdf(d: DadosRelatorio) {
     doc.text('Pequenas ações constroem grandes transformações', L, 290)
     doc.text(`Gerado em ${fmt(new Date(), 'dd/MM/yyyy')} · página ${i} de ${paginas}`, 210 - L, 290, { align: 'right' })
   }
+}
 
-  const nome = `relatorio-${fmt(d.mes, 'yyyy-MM')}-${d.paciente.split(' ')[0]!.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')}.pdf`
-
+/** Site: baixa o arquivo. App Android: salva no cache e abre o "Compartilhar". */
+async function entregarPdf(doc: Doc, nome: string, titulo: string) {
   if (!ehApp) { doc.save(nome); return }
 
   // app Android: salva no cache e abre o "Compartilhar" (WhatsApp, Drive, e-mail, salvar…)
   const [{ Filesystem, Directory }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
   const base64 = doc.output('datauristring').split(',')[1]!
   const { uri } = await Filesystem.writeFile({ path: nome, data: base64, directory: Directory.Cache })
-  await Share.share({ title: `Relatório ${nomeMes(d.mes)}`, files: [uri], dialogTitle: 'Enviar ou salvar o relatório' })
+  await Share.share({ title: titulo, files: [uri], dialogTitle: 'Enviar ou salvar o PDF' })
 }
