@@ -61,6 +61,23 @@ export type ResumoMensal = {
   updated_at?: string
 }
 
+export type Humor = 'otimo' | 'bom' | 'regular' | 'dificil'
+
+/** Observação de um dia (diário do paciente) */
+export type DiaDiario = {
+  data: string
+  humor: Humor | null
+  texto: string
+  updated_at?: string | null
+}
+
+export const HUMORES: Record<Humor, { label: string; emoji: string; cor: string }> = {
+  otimo: { label: 'Ótimo', emoji: '😄', cor: '#3f8f5a' },
+  bom: { label: 'Bom', emoji: '🙂', cor: '#6b8f71' },
+  regular: { label: 'Regular', emoji: '😐', cor: '#c08a3e' },
+  dificil: { label: 'Difícil', emoji: '😣', cor: '#c0504d' },
+}
+
 export type TipoCompromisso = 'consulta' | 'retorno' | 'online' | 'avaliacao' | 'lembrete' | 'outro'
 export type StatusCompromisso = 'agendado' | 'realizado' | 'cancelado' | 'faltou'
 

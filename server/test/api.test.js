@@ -165,6 +165,20 @@ test('fluxo completo: nutricionista, paciente, hábitos, resumo, agenda e permis
   assert.equal((await pac('PUT', `/api/pacientes/${pid}/observacoes?mes=${mes}`, { texto: 'Semana difícil' })).status, 200)
   assert.equal((await ana('GET', `/api/pacientes/${pid}/observacoes?mes=${mes}`)).body.texto, 'Semana difícil')
 
+  // diário: a paciente escreve como foi cada dia; a nutricionista lê, mas não escreve
+  r = await pac('PUT', `/api/pacientes/${pid}/diario/${hojeSP()}`, { humor: 'bom', texto: '  Comi bem, bebi pouca água  ' })
+  assert.equal(r.status, 200); assert.equal(r.body.humor, 'bom'); assert.equal(r.body.texto, 'Comi bem, bebi pouca água')
+  assert.equal((await pac('PUT', `/api/pacientes/${pid}/diario/2099-01-01`, { texto: 'futuro' })).status, 400)
+  assert.equal((await pac('PUT', `/api/pacientes/${pid}/diario/${hojeSP()}`, { humor: 'feliz' })).status, 400)
+  assert.equal((await ana('PUT', `/api/pacientes/${pid}/diario/${hojeSP()}`, { texto: 'eu' })).status, 403)
+  assert.equal((await bruno('GET', `/api/pacientes/${pid}/diario?mes=${mes}`)).status, 404)
+  r = await ana('GET', `/api/pacientes/${pid}/diario?mes=${mes}`)
+  assert.equal(r.body.length, 1); assert.equal(r.body[0].data, hojeSP()); assert.equal(r.body[0].humor, 'bom')
+  // em branco apaga o dia
+  await pac('PUT', `/api/pacientes/${pid}/diario/${hojeSP()}`, { humor: null, texto: ' ' })
+  assert.equal((await ana('GET', `/api/pacientes/${pid}/diario?mes=${mes}`)).body.length, 0)
+  await pac('PUT', `/api/pacientes/${pid}/diario/${hojeSP()}`, { humor: 'otimo', texto: 'Dia ótimo' })
+
   // resumo: rascunho privado não aparece para a paciente; compartilhado aparece
   r = await ana('PUT', `/api/pacientes/${pid}/resumo?mes=${mes}`, { peso: '70,5', resumo: 'Boa evolução', compartilhado: false })
   assert.equal(r.status, 200); assert.equal(r.body.peso, 70.5)

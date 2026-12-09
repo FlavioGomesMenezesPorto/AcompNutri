@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { getISOWeek } from 'date-fns'
 import { Printer, Save, Share2, Lock, Trophy, Flame, TrendingDown, TrendingUp, CalendarCheck, FileDown, Loader2 } from 'lucide-react'
 import { api, tentar } from '../lib/api'
-import { gerarRelatorioPdf } from '../lib/relatorio'
+import { gerarRelatorioPdf, placarDia } from '../lib/relatorio'
+import { useDiarioMes } from '../lib/diario'
 import { ehApp } from '../lib/nativo'
 import { diasDoMes, fmt, habitoAtivoEm, hoje, mesKey, nomeMes, ymd } from '../lib/datas'
 import { adesaoGeral, corPct, estatisticas } from '../lib/habitos'
 import type { Compromisso, Habito, Paciente, ResumoMensal, StatusRegistro } from '../lib/types'
-import { STATUS, TIPOS } from '../lib/types'
+import { HUMORES, STATUS, TIPOS } from '../lib/types'
 import { GradeHabitos, Legenda } from './GradeHabitos'
 import { Campo, num, toast, toastErro, txt } from './ui'
 
@@ -37,6 +38,8 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
   const [compartilhado, setCompartilhado] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [carregado, setCarregado] = useState(false)
+  const { dias: diario } = useDiarioMes(paciente.id, mes)
+  const diasComDiario = Object.values(diario).sort((a, b) => a.data.localeCompare(b.data))
 
   useEffect(() => {
     let vivo = true
@@ -109,7 +112,7 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
     try {
       await gerarRelatorioPdf({
         paciente: paciente.nome, profissional: nomeProfissional, mes, habitos, registros, est, geral,
-        maiorSequencia: maiorSeq, semanas, observacoes: obs, resumo, consultas,
+        maiorSequencia: maiorSeq, semanas, observacoes: obs, resumo, consultas, diario,
       })
     } catch (e) {
       // fechar o "Compartilhar" sem escolher nada não é erro
@@ -133,7 +136,7 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
       <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sage-200 bg-sage-50 p-3">
         <p className="text-sm text-sage-800">
           <b>Relatório de {nomeMes(mes)}</b>
-          <span className="block text-xs text-sage-700">Adesão, folha do mês, observações{editavel ? ' e a avaliação (quando compartilhada)' : ''}.</span>
+          <span className="block text-xs text-sage-700">Adesão, folha do mês, resumo de cada dia, observações{editavel ? ' e a avaliação (quando compartilhada)' : ''}.</span>
         </p>
         <button className="btn-primary" disabled={gerando} onClick={baixarPdf}>
           {gerando ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />}
@@ -215,9 +218,42 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
         <Legenda editavel={false} />
       </div>
 
+      {/* diário: resumo de cada dia escrito pelo paciente */}
+      <div className="card p-4">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className="font-semibold">Resumo dia a dia</h3>
+          <span className="text-xs text-stone-500">{diasComDiario.length} {diasComDiario.length === 1 ? 'dia registrado' : 'dias registrados'}</span>
+        </div>
+        {diasComDiario.length === 0 ? (
+          <p className="text-sm text-stone-400">{editavel ? 'O paciente ainda não escreveu sobre nenhum dia deste mês.' : 'Você ainda não escreveu sobre nenhum dia deste mês. Use o “Como foi o seu dia?” na aba Hoje.'}</p>
+        ) : (
+          <ul className="divide-y divide-stone-100">
+            {diasComDiario.map((o) => {
+              const { ok, total } = placarDia(habitos, registros, o.data)
+              const h = o.humor ? HUMORES[o.humor] : null
+              return (
+                <li key={o.data} className="flex gap-3 py-2.5 text-sm">
+                  <div className="w-14 shrink-0">
+                    <div className="font-semibold tabular-nums">{fmt(o.data, 'dd/MM')}</div>
+                    <div className="text-[11px] capitalize text-stone-500">{fmt(o.data, 'EEE')}</div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-0.5 flex flex-wrap items-center gap-1.5">
+                      {h && <span className="chip" style={{ background: h.cor + '1a', color: h.cor }}>{h.emoji} {h.label}</span>}
+                      {total > 0 && <span className="chip bg-stone-100 text-stone-600">{ok}/{total} hábitos</span>}
+                    </div>
+                    {o.texto && <p className="whitespace-pre-wrap text-stone-700">{o.texto}</p>}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+
       {/* observações do paciente */}
       <div className="card p-4">
-        <h3 className="font-semibold">Observações do paciente</h3>
+        <h3 className="font-semibold">Observações do mês</h3>
         <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{obs || <span className="text-stone-400">O paciente ainda não escreveu observações neste mês.</span>}</p>
       </div>
 

@@ -111,3 +111,13 @@ create table if not exists compromissos (
 );
 create index if not exists compromissos_prof_inicio_idx on compromissos (profissional_id, inicio);
 create index if not exists compromissos_paciente_idx    on compromissos (paciente_id);
+
+-- diário do paciente: como foi cada dia (o "resumo do dia" que entra no relatório do mês)
+create table if not exists observacoes_dia (
+  paciente_id uuid not null references pacientes on delete cascade,
+  data        date not null,
+  humor       text check (humor is null or humor in ('otimo', 'bom', 'regular', 'dificil')),
+  texto       text not null default '' check (char_length(texto) <= 2000),
+  updated_at  timestamptz not null default now(),
+  primary key (paciente_id, data)
+);

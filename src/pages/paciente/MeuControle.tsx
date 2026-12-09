@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogOut, CalendarDays, ListChecks, FileText, Check, ChevronLeft, ChevronRight, Plus, Pencil } from 'lucide-react'
+import { LogOut, CalendarDays, ListChecks, FileText, Check, ChevronLeft, ChevronRight, Plus, Pencil, Bell, FileDown, Loader2 } from 'lucide-react'
 import { addDays, parseISO, startOfWeek } from 'date-fns'
 import { useAuth } from '../../lib/auth'
 import { api } from '../../lib/api'
 import { hoje, mesKey, fmt, ymd, habitoAtivoEm } from '../../lib/datas'
 import { useHabitosMes } from '../../lib/habitos'
-import type { Compromisso, Habito } from '../../lib/types'
+import type { Compromisso, Habito, Humor, StatusRegistro } from '../../lib/types'
+import { HUMORES } from '../../lib/types'
+import { useDiarioMes } from '../../lib/diario'
+import { gerarPdfDia } from '../../lib/relatorio'
+import { sincronizarLembretes } from '../../lib/lembretes'
+import { ehApp } from '../../lib/nativo'
+import { Lembretes } from '../../components/Lembretes'
 import { Avatar, Spinner, Vazio, toastErro } from '../../components/ui'
 import { Marca } from '../../components/Layout'
 import { MesPicker } from '../../components/MesPicker'
@@ -20,11 +26,15 @@ export default function MeuControle() {
   const [idx, setIdx] = useState(0)
   const paciente = pacientes[idx]!
   const [mes, setMes] = useState(new Date())
-  const [aba, setAba] = useState<'hoje' | 'mes' | 'resumo'>('hoje')
+  const [aba, setAba] = useState<'hoje' | 'mes' | 'resumo' | 'lembretes'>('hoje')
   const prof = paciente.profissional ?? null
   const [consultas, setConsultas] = useState<Compromisso[]>([])
   const { habitos, registros, carregando, carregar, alternar, definir } = useHabitosMes(paciente.id, mes)
   const [modal, setModal] = useState<{ habito: Habito | null } | null>(null)
+  const diario = useDiarioMes(paciente.id, mes)
+
+  // reagenda os lembretes salvos neste celular (ex.: depois de atualizar o app)
+  useEffect(() => { sincronizarLembretes() }, [])
 
   useEffect(() => {
     api<Compromisso[]>(`/pacientes/${paciente.id}/compromissos`, { query: { futuros: 1, limite: 3 } })
@@ -78,15 +88,15 @@ export default function MeuControle() {
         </div>
 
         <div className="no-print my-5 flex gap-1 rounded-xl bg-stone-100 p-1">
-          {([['hoje', 'Hoje', ListChecks], ['mes', 'Meu mês', CalendarDays], ['resumo', 'Resumo', FileText]] as const).map(([id, label, I]) => (
+          {([['hoje', 'Hoje', ListChecks], ['mes', 'Meu mês', CalendarDays], ['resumo', 'Resumo', FileText], ['lembretes', 'Lembretes', Bell]] as const).map(([id, label, I]) => (
             <button key={id} onClick={() => { setAba(id); if (id === 'hoje') { setDia(hj); setMes(new Date()) } }}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition ${aba === id ? 'bg-white text-sage-800 shadow-sm' : 'text-stone-500'}`}>
-              <I size={15} />{label}
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-medium transition sm:text-sm ${aba === id ? 'bg-white text-sage-800 shadow-sm' : 'text-stone-500'}`}>
+              <I size={15} className="hidden shrink-0 min-[420px]:block" /><span className="truncate">{label}</span>
             </button>
           ))}
         </div>
 
-        {carregando && !habitos.length ? <Spinner /> : aba === 'hoje' ? (
+        {aba === 'lembretes' ? <Lembretes /> : carregando && !habitos.length ? <Spinner /> : aba === 'hoje' ? (
           <div className="space-y-5">
             <div className="card p-4">
               {/* navegação entre os dias */}
@@ -146,7 +156,10 @@ export default function MeuControle() {
               <button className="btn-outline mt-3 w-full" onClick={() => setModal({ habito: null })}><Plus size={15} />Adicionar hábito</button>
               {dia !== hj && <button className="btn-ghost mt-1 w-full text-sm" onClick={() => irParaDia(hj)}>Voltar para hoje</button>}
             </div>
-            <Observacoes pacienteId={paciente.id} mes={parseISO(dia)} />
+            {mesDoDiaCarregado && diario.carregado && (
+              <DiarioDia key={dia} data={dia} rotulo={rotuloDia} inicial={diario.dias[dia] ?? null} onSalvar={diario.salvar}
+                pdf={{ paciente: paciente.nome, profissional: prof?.nome, habitos, registros }} />
+            )}
             {consultas.length > 0 && (
               <div className="card p-4">
                 <h2 className="mb-3 font-semibold">Próximas consultas</h2>
@@ -218,6 +231,71 @@ function Observacoes({ pacienteId, mes }: { pacienteId: string; mes: Date }) {
       </div>
       <textarea rows={4} maxLength={4000} className="input" value={texto} onChange={(e) => mudar(e.target.value)}
         placeholder="Como foi? Dificuldades, dias especiais, sintomas, o que quiser contar ao seu nutricionista…" />
+    </div>
+  )
+}
+
+/** "Como foi o seu dia?": humor + observação do dia (salva sozinho) e o PDF do dia. */
+function DiarioDia({ data, rotulo, inicial, onSalvar, pdf }: {
+  data: string
+  rotulo: string
+  inicial: { humor: Humor | null; texto: string } | null
+  onSalvar: (data: string, humor: Humor | null, texto: string) => Promise<void>
+  pdf: { paciente: string; profissional?: string; habitos: Habito[]; registros: Record<string, StatusRegistro> }
+}) {
+  const [humor, setHumor] = useState<Humor | null>(inicial?.humor ?? null)
+  const [texto, setTexto] = useState(inicial?.texto ?? '')
+  const [estado, setEstado] = useState<'' | 'salvando' | 'salvo'>('')
+  const [gerando, setGerando] = useState(false)
+  const timer = useRef<number>()
+  const ultimo = useRef({ humor, texto })
+
+  function agendar(h: Humor | null, t: string, espera: number) {
+    ultimo.current = { humor: h, texto: t }
+    setEstado('salvando')
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(async () => {
+      timer.current = undefined
+      try { await onSalvar(data, h, t); setEstado('salvo') } catch (e) { toastErro(e); setEstado('') }
+    }, espera)
+  }
+  // ao trocar de dia ou sair da tela, grava o que ainda estava esperando
+  useEffect(() => () => {
+    if (timer.current) { clearTimeout(timer.current); onSalvar(data, ultimo.current.humor, ultimo.current.texto).catch(() => {}) }
+  }, [data, onSalvar])
+
+  async function baixarPdf() {
+    setGerando(true)
+    try {
+      await gerarPdfDia({ ...pdf, data, dia: { data, humor, texto } })
+    } catch (e) {
+      if (!/cancel/i.test(String((e as Error)?.message ?? e))) toastErro(e)
+    } finally { setGerando(false) }
+  }
+
+  return (
+    <div className="card p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="font-semibold">{rotulo === 'Hoje' ? 'Como foi o seu dia?' : `Como foi ${rotulo === 'Ontem' ? 'ontem' : 'esse dia'}?`}</h2>
+        <span className="text-xs text-stone-400">{estado === 'salvando' ? 'Salvando…' : estado === 'salvo' ? 'Salvo ✓' : ''}</span>
+      </div>
+      <div className="mb-3 grid grid-cols-4 gap-1.5">
+        {(Object.entries(HUMORES) as [Humor, (typeof HUMORES)[Humor]][]).map(([id, h]) => (
+          <button key={id} aria-pressed={humor === id}
+            onClick={() => { const n = humor === id ? null : id; setHumor(n); agendar(n, texto, 0) }}
+            className={`flex flex-col items-center rounded-xl border-2 py-2 text-xs font-medium transition ${humor === id ? '' : 'border-stone-200 text-stone-500 hover:bg-stone-50'}`}
+            style={humor === id ? { borderColor: h.cor, background: h.cor + '14', color: h.cor } : undefined}>
+            <span className="text-xl leading-none">{h.emoji}</span>{h.label}
+          </button>
+        ))}
+      </div>
+      <textarea rows={3} maxLength={2000} className="input" value={texto}
+        onChange={(e) => { setTexto(e.target.value); agendar(humor, e.target.value, 800) }}
+        placeholder="Resumo do dia: o que comeu fora do plano, como se sentiu, treino, sono, sintomas…" />
+      <button className="btn-ghost mt-2 w-full text-sm" disabled={gerando} onClick={baixarPdf}>
+        {gerando ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />}
+        {ehApp ? 'Gerar PDF deste dia' : 'Baixar PDF deste dia'}
+      </button>
     </div>
   )
 }
