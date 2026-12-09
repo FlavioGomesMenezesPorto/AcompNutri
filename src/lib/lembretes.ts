@@ -1,6 +1,7 @@
 // Lembretes do paciente (horários da dieta e da água), como notificações do próprio celular.
 // Ficam agendados no Android, então tocam mesmo com o app fechado e sem internet.
 // A configuração é deste aparelho (cada celular tem os seus horários).
+import { Capacitor } from '@capacitor/core'
 import { ehApp } from './nativo'
 
 export type Refeicao = { id: string; nome: string; hora: string; ativo: boolean } // hora 'HH:mm'
@@ -30,7 +31,23 @@ export function lerConfig(): ConfigLembretes {
     const c = JSON.parse(localStorage.getItem(CHAVE) || 'null') as ConfigLembretes | null
     if (c?.refeicoes && c.agua) return c
   } catch { /* configuração corrompida: volta ao padrão */ }
-  return structuredClone(PADRAO)
+  return clonar(PADRAO)
+}
+
+/** Cópia funda (sem structuredClone, que falta em WebViews antigas do Android). */
+export const clonar = (c: ConfigLembretes): ConfigLembretes => JSON.parse(JSON.stringify(c))
+
+/** O app instalado tem o plugin de notificações? (um APK antigo não tem) */
+export const temNotificacoes = () => ehApp && Capacitor.isPluginAvailable('LocalNotifications')
+
+/** Traduz os erros do plugin para algo que o paciente entenda. */
+export function explicarErro(e: unknown): string {
+  const err = e as { code?: string; message?: string }
+  const m = `${err?.code ?? ''} ${err?.message ?? String(e)}`
+  if (/LNOT-0005|not enabled/i.test(m)) return 'As notificações do AcompNutri estão desligadas no Android. Libere em Configurações → Apps → AcompNutri → Notificações.'
+  if (/LNOT-0018|exact alarm/i.test(m)) return 'Permita “Alarmes e lembretes” para o AcompNutri nas configurações do Android.'
+  if (/not implemented|unimplemented/i.test(m)) return 'Esta versão do app não tem lembretes. Instale a versão mais nova do AcompNutri.'
+  return `Não foi possível agendar os lembretes (${err?.code || err?.message || 'erro desconhecido'}).`
 }
 
 export function salvarConfig(c: ConfigLembretes) {
@@ -62,10 +79,11 @@ async function plugin() {
   return (await import('@capacitor/local-notifications')).LocalNotifications
 }
 
-export type Permissao = 'concedida' | 'negada' | 'perguntar' | 'indisponivel'
+export type Permissao = 'concedida' | 'negada' | 'perguntar' | 'indisponivel' | 'sem-plugin'
 
 export async function verificarPermissao(): Promise<Permissao> {
   if (!ehApp) return 'indisponivel'
+  if (!temNotificacoes()) return 'sem-plugin'
   const { display } = await (await plugin()).checkPermissions()
   return display === 'granted' ? 'concedida' : display === 'denied' ? 'negada' : 'perguntar'
 }
@@ -73,17 +91,18 @@ export async function verificarPermissao(): Promise<Permissao> {
 /** Pede a permissão de notificação (Android 13+ mostra a pergunta do sistema). */
 export async function pedirPermissao(): Promise<Permissao> {
   if (!ehApp) return 'indisponivel'
+  if (!temNotificacoes()) return 'sem-plugin'
   const { display } = await (await plugin()).requestPermissions()
   return display === 'granted' ? 'concedida' : 'negada'
 }
 
 /** Android 12+: o horário exato precisa de autorização; sem ela o lembrete pode atrasar alguns minutos. */
 export async function horarioExatoPermitido(): Promise<boolean> {
-  if (!ehApp) return true
+  if (!temNotificacoes()) return true
   try { return (await (await plugin()).checkExactNotificationSetting()).exact_alarm === 'granted' } catch { return true }
 }
 export async function abrirAjusteHorarioExato() {
-  if (ehApp) await (await plugin()).changeExactNotificationSetting().catch(() => {})
+  if (temNotificacoes()) await (await plugin()).changeExactNotificationSetting().catch(() => {})
 }
 
 /**
@@ -91,7 +110,7 @@ export async function abrirAjusteHorarioExato() {
  * Cada lembrete se repete todo dia no mesmo horário.
  */
 export async function aplicarLembretes(c: ConfigLembretes) {
-  if (!ehApp) return
+  if (!temNotificacoes()) return
   const LN = await plugin()
 
   await LN.createChannel({
@@ -120,7 +139,7 @@ export async function aplicarLembretes(c: ConfigLembretes) {
 
 /** Ao abrir o app, garante que os lembretes salvos estão agendados (ex.: depois de atualizar o app). */
 export async function sincronizarLembretes() {
-  if (!ehApp) return
+  if (!temNotificacoes()) return
   try {
     const c = lerConfig()
     if (totalPorDia(c) === 0 || (await verificarPermissao()) !== 'concedida') return

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Bell, BellOff, Droplets, Plus, Trash2, UtensilsCrossed, Smartphone, AlarmClock } from 'lucide-react'
 import { ehApp } from '../lib/nativo'
 import {
-  INTERVALOS_AGUA, abrirAjusteHorarioExato, aplicarLembretes, horarioExatoPermitido, horariosAgua, lerConfig,
+  INTERVALOS_AGUA, abrirAjusteHorarioExato, aplicarLembretes, clonar, explicarErro, horarioExatoPermitido, horariosAgua, lerConfig,
   pedirPermissao, salvarConfig, totalPorDia, verificarPermissao, type ConfigLembretes, type Permissao,
 } from '../lib/lembretes'
-import { toast, toastErro } from './ui'
+import { toast } from './ui'
 
 const rotuloIntervalo = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h${m % 60}` : `${m / 60}h`)
 
@@ -26,26 +26,31 @@ export function Lembretes() {
     return () => document.removeEventListener('visibilitychange', f)
   }, [])
 
-  const mudar = (f: (c: ConfigLembretes) => ConfigLembretes) => { setC((atual) => f(structuredClone(atual))); setAlterado(true) }
+  const mudar = (f: (c: ConfigLembretes) => ConfigLembretes) => { setC((atual) => f(clonar(atual))); setAlterado(true) }
   const total = totalPorDia(c)
   const aguas = horariosAgua(c.agua)
 
   async function salvar() {
     setSalvando(true)
+    // os horários ficam gravados mesmo se o Android recusar o agendamento
+    salvarConfig(c)
+    setAlterado(false)
     try {
-      let p = permissao
-      if (ehApp && total > 0 && p !== 'concedida') p = await pedirPermissao()
+      let p = permissao ?? await verificarPermissao()
+      if (p === 'sem-plugin') {
+        toast('Horários salvos. Para eles tocarem, instale a versão mais nova do app AcompNutri.', true)
+      } else if (ehApp && total > 0 && p !== 'concedida') {
+        p = await pedirPermissao()
+        if (p !== 'concedida') toast('Horários salvos, mas o Android bloqueou as notificações. Libere nas configurações do app.', true)
+      }
       setPermissao(p)
-      salvarConfig(c)
-      if (ehApp && total > 0 && p !== 'concedida') {
-        toast('Lembretes salvos, mas o Android bloqueou as notificações. Libere nas configurações do app.', true)
-      } else {
+      if (p !== 'sem-plugin' && (!ehApp || total === 0 || p === 'concedida')) {
         await aplicarLembretes(c)
         toast(total ? `${total} lembrete${total === 1 ? '' : 's'} por dia ativado${total === 1 ? '' : 's'}` : 'Lembretes desligados')
       }
-      setAlterado(false)
     } catch (e) {
-      toastErro(e)
+      console.error(e)
+      toast('Horários salvos, mas: ' + explicarErro(e), true)
     } finally {
       setSalvando(false)
     }
@@ -57,6 +62,12 @@ export function Lembretes() {
         <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <Smartphone size={18} className="mt-0.5 shrink-0" />
           <p>Os lembretes tocam no <b>app AcompNutri do celular (Android)</b>, mesmo com o app fechado. Pelo site você pode montar os horários, mas eles só valem no aparelho onde forem salvos.</p>
+        </div>
+      )}
+      {permissao === 'sem-plugin' && (
+        <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <Smartphone size={18} className="mt-0.5 shrink-0" />
+          <p>Esta versão do app ainda não tem lembretes. Você pode montar os horários, mas eles só vão tocar depois de instalar a <b>versão mais nova do AcompNutri</b>.</p>
         </div>
       )}
       {ehApp && permissao === 'negada' && (
