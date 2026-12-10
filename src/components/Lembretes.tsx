@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, Droplets, Plus, Trash2, UtensilsCrossed, Smartphone, AlarmClock } from 'lucide-react'
+import { Bell, BellOff, BellRing, Droplets, Plus, Trash2, UtensilsCrossed, Smartphone } from 'lucide-react'
 import { ehApp } from '../lib/nativo'
 import {
-  INTERVALOS_AGUA, abrirAjusteHorarioExato, aplicarLembretes, clonar, explicarErro, horarioExatoPermitido, horariosAgua, lerConfig,
+  INTERVALOS_AGUA, aplicarLembretes, clonar, diagnostico, explicarErro, testarNotificacao, horariosAgua, lerConfig,
   pedirPermissao, salvarConfig, totalPorDia, verificarPermissao, type ConfigLembretes, type Permissao,
 } from '../lib/lembretes'
 import { toast } from './ui'
@@ -13,15 +13,29 @@ const rotuloIntervalo = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.f
 export function Lembretes() {
   const [c, setC] = useState<ConfigLembretes>(lerConfig)
   const [permissao, setPermissao] = useState<Permissao | null>(null)
-  const [exato, setExato] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [alterado, setAlterado] = useState(false)
+  const [diag, setDiag] = useState<string[] | null>(null)
+  const [testando, setTestando] = useState(false)
+
+  async function testar() {
+    setTestando(true)
+    try {
+      await testarNotificacao()
+      toast('Notificação de teste chega em 5 segundos. Pode até fechar o app.')
+    } catch (e) {
+      console.error(e)
+      toast(explicarErro(e), true)
+    } finally {
+      setDiag(await diagnostico().catch((e) => ['Erro no diagnóstico: ' + explicarErro(e)]))
+      setTestando(false)
+    }
+  }
 
   useEffect(() => {
     verificarPermissao().then(setPermissao).catch(() => setPermissao('indisponivel'))
-    horarioExatoPermitido().then(setExato)
     // ao voltar das configurações do Android, confere de novo
-    const f = () => { if (document.visibilityState === 'visible') { verificarPermissao().then(setPermissao); horarioExatoPermitido().then(setExato) } }
+    const f = () => { if (document.visibilityState === 'visible') { verificarPermissao().then(setPermissao) } }
     document.addEventListener('visibilitychange', f)
     return () => document.removeEventListener('visibilitychange', f)
   }, [])
@@ -74,13 +88,6 @@ export function Lembretes() {
         <div className="flex gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
           <BellOff size={18} className="mt-0.5 shrink-0" />
           <p>As notificações do AcompNutri estão bloqueadas. Abra <b>Configurações → Apps → AcompNutri → Notificações</b> e permita.</p>
-        </div>
-      )}
-      {ehApp && permissao === 'concedida' && total > 0 && !exato && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white p-3 text-sm text-stone-700">
-          <AlarmClock size={18} className="shrink-0 text-sage-600" />
-          <p className="min-w-0 flex-1">Para os lembretes tocarem no minuto certo, permita “Alarmes e lembretes”.</p>
-          <button className="btn-outline" onClick={abrirAjusteHorarioExato}>Permitir</button>
         </div>
       )}
 
@@ -142,6 +149,15 @@ export function Lembretes() {
               : <span className="text-nao">O horário de parar tem que ser depois do horário de começar.</span>}
           </p>
         </div>
+      </div>
+
+      {/* teste + diagnóstico: para descobrir por que um lembrete não toca */}
+      <div className="card p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm text-stone-600">Não está recebendo? Faça um teste: chega uma notificação em 5 segundos.</p>
+          <button className="btn-outline" disabled={testando} onClick={testar}><BellRing size={15} />{testando ? 'Testando…' : 'Testar agora'}</button>
+        </div>
+        {diag && <ul className="mt-3 space-y-1 rounded-lg bg-stone-50 p-3 text-xs text-stone-700">{diag.map((l) => <li key={l}>{l}</li>)}</ul>}
       </div>
 
       <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-3 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-lg backdrop-blur">

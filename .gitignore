@@ -20,6 +20,7 @@ server/.env
 android/local.properties
 *.jks
 *.keystore
+android/keystore.properties
 
 # ferramentas
 .vercel/

@@ -96,14 +96,8 @@ export async function pedirPermissao(): Promise<Permissao> {
   return display === 'granted' ? 'concedida' : 'negada'
 }
 
-/** Android 12+: o horário exato precisa de autorização; sem ela o lembrete pode atrasar alguns minutos. */
-export async function horarioExatoPermitido(): Promise<boolean> {
-  if (!temNotificacoes()) return true
-  try { return (await (await plugin()).checkExactNotificationSetting()).exact_alarm === 'granted' } catch { return true }
-}
-export async function abrirAjusteHorarioExato() {
-  if (temNotificacoes()) await (await plugin()).changeExactNotificationSetting().catch(() => {})
-}
+// Sem "alarme exato" de propósito: a Play Store só libera essa permissão para apps de
+// despertador/agenda. Os lembretes usam o alarme normal do Android (pode atrasar alguns minutos).
 
 /**
  * Apaga os lembretes agendados e agenda de novo conforme a configuração.
@@ -124,7 +118,7 @@ export async function aplicarLembretes(c: ConfigLembretes) {
 
   const agenda = (id: number, hora: string, title: string, body: string) => {
     const [h, m] = hora.split(':').map(Number)
-    return { id, title, body, channelId: CANAL, smallIcon: 'ic_stat_lembrete', schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }
+    return { id, title, body, channelId: CANAL, smallIcon: 'ic_stat_lembrete', isExactNotification: false, schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } }
   }
 
   const notifications = [
@@ -145,4 +139,44 @@ export async function sincronizarLembretes() {
     if (totalPorDia(c) === 0 || (await verificarPermissao()) !== 'concedida') return
     await aplicarLembretes(c)
   } catch { /* sem lembretes não impede usar o app */ }
+}
+
+/** Dispara uma notificação de teste daqui a 5 segundos. */
+export async function testarNotificacao() {
+  if (!temNotificacoes()) throw new Error('not implemented')
+  const LN = await plugin()
+  if ((await verificarPermissao()) !== 'concedida' && (await pedirPermissao()) !== 'concedida') throw new Error('LNOT-0005 not enabled')
+  await LN.createChannel({
+    id: CANAL, name: 'Lembretes da dieta e da água', description: 'Horários das refeições e de beber água',
+    importance: 4, visibility: 1, vibration: true,
+  }).catch(() => {})
+  await LN.schedule({
+    notifications: [{
+      id: ID_AGUA + 199, title: 'Teste do AcompNutri ✅', body: 'Se você está vendo isto, os lembretes estão funcionando.',
+      channelId: CANAL, smallIcon: 'ic_stat_lembrete', isExactNotification: false, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
+    }],
+  })
+}
+
+/** Situação das notificações neste celular, para descobrir por que um lembrete não toca. */
+export async function diagnostico(): Promise<string[]> {
+  if (!ehApp) return ['Aberto pelo site: lembretes só funcionam no app Android.']
+  if (!temNotificacoes()) return ['❌ Esta versão do app não tem o recurso de notificações (instale o APK novo).']
+  const LN = await plugin()
+  const linhas: string[] = []
+  const p = await verificarPermissao().catch(() => 'erro')
+  linhas.push(p === 'concedida' ? '✅ Permissão de notificação: liberada' : `❌ Permissão de notificação: ${p}`)
+  try {
+    const canal = (await LN.listChannels()).channels.find((c) => c.id === CANAL)
+    linhas.push(!canal ? '⚠️ Canal de lembretes ainda não criado (salve os lembretes)'
+      : canal.importance === 0 ? '❌ Canal "Lembretes" desativado nas configurações do Android' : '✅ Canal de lembretes ativo')
+  } catch { /* listChannels indisponível */ }
+  try {
+    const pend = (await LN.getPending()).notifications.filter((n) => n.id >= ID_REFEICAO && n.id < ID_AGUA + 199)
+    const salvos = totalPorDia(lerConfig())
+    linhas.push(`${pend.length === salvos && salvos > 0 ? '✅' : pend.length ? '⚠️' : '❌'} Lembretes agendados no Android: ${pend.length} (configurados: ${salvos})`)
+  } catch (e) {
+    linhas.push('❌ Não consegui ler os lembretes agendados: ' + explicarErro(e))
+  }
+  return linhas
 }

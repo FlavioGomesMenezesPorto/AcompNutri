@@ -12,7 +12,9 @@
     "db": "docker compose up -d db",
     "android:sync": "node scripts/check-android-env.cjs && tsc --noEmit && vite build --mode android && cap sync android",
     "android:build": "npm run android:sync && node scripts/android-build.cjs",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "android:chave": "node scripts/android-chave.cjs",
+    "android:release": "npm run android:sync && node scripts/android-build.cjs --release"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
