@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { Home, Users, CalendarDays, UserCog, LogOut, Leaf } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { Avatar } from './ui'
+import { BotaoInstalar } from './InstalarApp'
 
 const NAV = [
   { to: '/', label: 'Início', icon: Home, end: true },
@@ -36,7 +37,8 @@ export function LayoutProfissional({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto flex items-center gap-2 rounded-xl border border-stone-200 p-2">
+        <div className="mt-auto"><BotaoInstalar /></div>
+        <div className="mt-2 flex items-center gap-2 rounded-xl border border-stone-200 p-2">
           <Avatar nome={profissional?.nome ?? '?'} url={foto} size={34} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{profissional?.nome}</div>
