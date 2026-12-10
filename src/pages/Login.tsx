@@ -3,6 +3,7 @@ import { CalendarDays, CheckSquare, FileText, Leaf, Check, X, Loader2, ShieldChe
 import { useAuth } from '../lib/auth'
 import { configurado } from '../lib/supabase'
 import { GoogleIcon } from '../components/ui'
+import { BotaoInstalar } from '../components/InstalarApp'
 
 const SLIDES = [
   {
@@ -175,6 +176,7 @@ function LoginComputador() {
           <p className="mt-2 text-stone-500">Entre com sua conta Google para continuar.</p>
 
           <div className="mt-8"><BotaoGoogle /></div>
+          <div className="mt-3 flex justify-center"><div className="w-fit"><BotaoInstalar /></div></div>
 
           <div className="mt-8 space-y-3">
             <div className="card flex gap-3 p-4">

@@ -14,6 +14,7 @@ import { ehApp } from '../../lib/nativo'
 import { Lembretes } from '../../components/Lembretes'
 import { Avatar, Spinner, Vazio, toastErro } from '../../components/ui'
 import { Marca } from '../../components/Layout'
+import { BotaoInstalar } from '../../components/InstalarApp'
 import { MesPicker } from '../../components/MesPicker'
 import { GradeHabitos, Legenda } from '../../components/GradeHabitos'
 import { ResumoMes } from '../../components/ResumoMes'
@@ -70,6 +71,7 @@ export default function MeuControle() {
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Marca />
           <div className="flex items-center gap-2">
+            <BotaoInstalar variante="icone" />
             <Avatar nome={paciente.nome} url={user?.user_metadata?.avatar_url as string | undefined} size={30} />
             <button className="btn-ghost !p-1.5" onClick={sair} aria-label="Sair"><LogOut size={17} /></button>
           </div>
