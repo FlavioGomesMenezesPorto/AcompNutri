@@ -121,3 +121,134 @@ create table if not exists observacoes_dia (
   updated_at  timestamptz not null default now(),
   primary key (paciente_id, data)
 );
+
+-- FLAVIO - 30/12/26 - início: bioimpedância, dieta, treinos, exames, materiais, chat, smartwatch e planos
+
+-- tipo de profissional ("crn" passa a guardar o registro do conselho: CRN, CREF ou CRM)
+alter table profissionais add column if not exists tipo text not null default 'nutricionista'
+  check (tipo in ('nutricionista', 'personal', 'medico'));
+
+-- cliente que usa o app sozinho: cadastro sem profissional
+alter table pacientes alter column profissional_id drop not null;
+-- áreas que o profissional escolheu NÃO mostrar para este cliente
+alter table pacientes add column if not exists modulos_ocultos text[] not null default '{}';
+
+-- fotos e PDFs (bioimpedância, exames, materiais). O dono é o paciente OU o profissional.
+create table if not exists arquivos (
+  id              uuid primary key default gen_random_uuid(),
+  paciente_id     uuid references pacientes on delete cascade,
+  profissional_id uuid references profissionais on delete cascade,
+  nome            text not null,
+  tipo            text not null check (tipo in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
+  tamanho         int  not null,
+  conteudo        bytea not null,
+  created_at      timestamptz not null default now(),
+  check ((paciente_id is null) <> (profissional_id is null))
+);
+create index if not exists arquivos_paciente_idx on arquivos (paciente_id);
+create index if not exists arquivos_prof_idx     on arquivos (profissional_id);
+
+create table if not exists medidas (
+  id                uuid primary key default gen_random_uuid(),
+  paciente_id       uuid not null references pacientes on delete cascade,
+  data              date not null,
+  peso              numeric(5,1),
+  gordura_pct       numeric(4,1),
+  massa_muscular_kg numeric(5,1),
+  agua_pct          numeric(4,1),
+  gordura_visceral  numeric(4,1),
+  tmb_kcal          int,
+  cintura_cm        numeric(5,1),
+  quadril_cm        numeric(5,1),
+  observacao        text,
+  arquivo_id        uuid references arquivos on delete set null,
+  enviado_por       text not null check (enviado_por in ('prof', 'paciente')),
+  created_at        timestamptz not null default now()
+);
+create index if not exists medidas_paciente_idx on medidas (paciente_id, data);
+
+create table if not exists refeicoes (
+  id            uuid primary key default gen_random_uuid(),
+  paciente_id   uuid not null references pacientes on delete cascade,
+  nome          text not null,
+  horario       text check (horario is null or horario ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  itens         text not null,
+  substituicoes text,
+  created_at    timestamptz not null default now()
+);
+create index if not exists refeicoes_paciente_idx on refeicoes (paciente_id);
+
+-- exercicios: [{ nome, series, repeticoes, carga, descanso, obs }]
+create table if not exists treinos (
+  id          uuid primary key default gen_random_uuid(),
+  paciente_id uuid not null references pacientes on delete cascade,
+  nome        text not null,
+  dias        text,
+  observacoes text,
+  exercicios  jsonb not null default '[]',
+  created_at  timestamptz not null default now()
+);
+create index if not exists treinos_paciente_idx on treinos (paciente_id);
+
+create table if not exists exames (
+  id          uuid primary key default gen_random_uuid(),
+  paciente_id uuid not null references pacientes on delete cascade,
+  titulo      text not null,
+  data        date not null,
+  notas       text,
+  arquivo_id  uuid references arquivos on delete set null,
+  enviado_por text not null check (enviado_por in ('prof', 'paciente')),
+  created_at  timestamptz not null default now()
+);
+create index if not exists exames_paciente_idx on exames (paciente_id, data);
+
+-- receitas e materiais. Do profissional: paciente_id vazio = todos os clientes dele.
+-- Do cliente que usa sozinho: profissional_id vazio.
+create table if not exists biblioteca (
+  id              uuid primary key default gen_random_uuid(),
+  profissional_id uuid references profissionais on delete cascade,
+  paciente_id     uuid references pacientes on delete cascade,
+  tipo            text not null check (tipo in ('receita', 'material')),
+  titulo          text not null,
+  texto           text,
+  link            text,
+  arquivo_id      uuid references arquivos on delete set null,
+  created_at      timestamptz not null default now(),
+  check (profissional_id is not null or paciente_id is not null)
+);
+create index if not exists biblioteca_prof_idx     on biblioteca (profissional_id);
+create index if not exists biblioteca_paciente_idx on biblioteca (paciente_id);
+
+create table if not exists mensagens (
+  id          bigint generated always as identity primary key,
+  paciente_id uuid not null references pacientes on delete cascade,
+  autor       text not null check (autor in ('prof', 'paciente')),
+  texto       text not null check (char_length(texto) between 1 and 2000),
+  lida        boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+create index if not exists mensagens_paciente_idx on mensagens (paciente_id, id);
+
+-- resumo de cada dia vindo do smartwatch (Health Connect) ou digitado
+create table if not exists atividades (
+  paciente_id uuid not null references pacientes on delete cascade,
+  data        date not null,
+  passos      int,
+  calorias    int,
+  sono_min    int,
+  fc_media    int,
+  fc_repouso  int,
+  origem      text not null check (origem in ('relogio', 'manual')),
+  updated_at  timestamptz not null default now(),
+  primary key (paciente_id, data)
+);
+
+-- planos: cliente (R$ 10) e profissional (R$ 300, até 50 clientes ativos)
+create table if not exists assinaturas (
+  usuario_id uuid primary key references usuarios on delete cascade,
+  plano      text not null check (plano in ('cliente', 'profissional')),
+  status     text not null default 'teste' check (status in ('teste', 'ativa', 'cancelada')),
+  valida_ate date not null,
+  updated_at timestamptz not null default now()
+);
+-- FLAVIO - 30/12/26 - fim

@@ -3,6 +3,10 @@
 const { Router } = require('express')
 const { one, many, query } = require('../db')
 const { v, erro, hoje, mesParam, somarDias, exigirProfissional, acessoPaciente, exigirProfDoPaciente } = require('../util')
+// FLAVIO - 30/12/26 - início
+const { MODULOS, exigirGestor } = require('../util')
+const { exigirVaga } = require('../assinatura')
+// FLAVIO - 30/12/26 - fim
 
 const r = Router()
 
@@ -55,6 +59,9 @@ r.get('/adesao', async (req, res) => {
 
 r.post('/', async (req, res) => {
   await exigirProfissional(req)
+  // FLAVIO - 30/12/26 - início
+  await exigirVaga(req.user.id)
+  // FLAVIO - 30/12/26 - fim
   const d = dadosPaciente(req.body)
   const p = await one(
     `insert into pacientes (profissional_id, nome, email, telefone, data_nascimento, altura_cm, peso_inicial, objetivo, observacoes)
@@ -65,12 +72,18 @@ r.post('/', async (req, res) => {
 })
 
 r.get('/:id', async (req, res) => {
-  res.json(await exigirProfDoPaciente(req, req.params.id))
+  // FLAVIO - 30/12/26 - início
+  res.json(exigirGestor(await acessoPaciente(req, req.params.id)))
+  // FLAVIO - 30/12/26 - fim
 })
 
 r.put('/:id', async (req, res) => {
-  const atual = await exigirProfDoPaciente(req, req.params.id)
+  // FLAVIO - 30/12/26 - início
+  const atual = exigirGestor(await acessoPaciente(req, req.params.id))
   const d = dadosPaciente(req.body)
+  // quem usa sozinho fica sempre ligado ao próprio e-mail de login
+  if (!atual.profissional_id) d.email = atual.email
+  // FLAVIO - 30/12/26 - fim
   // se o e-mail mudou, desfaz o vínculo antigo (o novo e-mail será vinculado no próximo login)
   const desvincular = (atual.email || null) !== d.email
   const p = await one(
@@ -85,12 +98,22 @@ r.put('/:id', async (req, res) => {
 /** Arquivar / reativar */
 r.patch('/:id', async (req, res) => {
   const atual = await exigirProfDoPaciente(req, req.params.id)
+  // FLAVIO - 30/12/26 - início
+  // áreas que o cliente vê: { modulos_ocultos: ['chat', …] }
+  if (Array.isArray(req.body.modulos_ocultos)) {
+    const ocultos = MODULOS.filter((m) => req.body.modulos_ocultos.includes(m))
+    return res.json(await one('update pacientes set modulos_ocultos = $2 where id = $1 returning *', [atual.id, ocultos]))
+  }
+  if (req.body.ativo === true && !atual.ativo) await exigirVaga(req.user.id)
+  // FLAVIO - 30/12/26 - fim
   if (typeof req.body.ativo !== 'boolean') throw erro(400, 'Envie { ativo: true|false }.')
   res.json(await one('update pacientes set ativo = $2 where id = $1 returning *', [atual.id, req.body.ativo]))
 })
 
 r.delete('/:id', async (req, res) => {
-  const atual = await exigirProfDoPaciente(req, req.params.id)
+  // FLAVIO - 30/12/26 - início
+  const atual = exigirGestor(await acessoPaciente(req, req.params.id))
+  // FLAVIO - 30/12/26 - fim
   await query('delete from pacientes where id = $1', [atual.id])
   res.status(204).end()
 })
@@ -158,7 +181,9 @@ r.get('/:id/resumo', async (req, res) => {
 })
 
 r.put('/:id/resumo', async (req, res) => {
-  const paciente = await exigirProfDoPaciente(req, req.params.id)
+  // FLAVIO - 30/12/26 - início
+  const paciente = exigirGestor(await acessoPaciente(req, req.params.id))
+  // FLAVIO - 30/12/26 - fim
   const { inicio } = mesParam(req.query.mes)
   const b = req.body
   const t = (campo, nome) => v.texto(b[campo], nome, { max: 20000 })

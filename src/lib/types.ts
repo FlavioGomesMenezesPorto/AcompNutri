@@ -5,11 +5,17 @@ export type Profissional = {
   telefone: string | null
   email: string | null
   avatar_url: string | null
+  // FLAVIO - 30/12/26 - início
+  tipo: TipoProfissional
+  // FLAVIO - 30/12/26 - fim
 }
 
 export type Paciente = {
   id: string
-  profissional_id: string
+  // FLAVIO - 30/12/26 - início
+  profissional_id: string | null // null = usa o app sozinho
+  modulos_ocultos: Modulo[]
+  // FLAVIO - 30/12/26 - fim
   user_id: string | null
   nome: string
   email: string | null
@@ -21,7 +27,9 @@ export type Paciente = {
   observacoes: string | null
   ativo: boolean
   created_at: string
-  profissional?: { nome: string; crn: string | null } // vem em /me para o paciente
+  // FLAVIO - 30/12/26 - início
+  profissional?: { nome: string; crn: string | null; tipo: TipoProfissional } | null // vem em /me para o paciente
+  // FLAVIO - 30/12/26 - fim
 }
 
 export type Habito = {
@@ -110,3 +118,44 @@ export const STATUS: Record<StatusCompromisso, string> = {
   cancelado: 'Cancelado',
   faltou: 'Faltou',
 }
+
+// FLAVIO - 30/12/26 - início
+export type TipoProfissional = 'nutricionista' | 'personal' | 'medico'
+export const TIPOS_PROF: Record<TipoProfissional, { label: string; registro: string; exemplo: string }> = {
+  nutricionista: { label: 'Nutricionista', registro: 'CRN', exemplo: 'CRN-9 12345' },
+  personal: { label: 'Personal trainer', registro: 'CREF', exemplo: 'CREF 012345-G/MG' },
+  medico: { label: 'Médico(a)', registro: 'CRM', exemplo: 'CRM-MG 12345' },
+}
+
+/** Áreas que o profissional pode mostrar ou esconder de cada cliente (iguais às da API). */
+export type Modulo = 'bioimpedancia' | 'dieta' | 'treinos' | 'exames' | 'biblioteca' | 'chat' | 'atividade'
+export const MODULOS: Record<Modulo, string> = {
+  bioimpedancia: 'Bioimpedância', dieta: 'Dieta', treinos: 'Treinos', exames: 'Exames',
+  biblioteca: 'Receitas e materiais', chat: 'Chat', atividade: 'Smartwatch',
+}
+
+export type ComArquivo = { arquivo_id: string | null; arquivo_tipo?: string | null; arquivo_nome?: string | null }
+
+export type Medida = ComArquivo & {
+  id: string; data: string; enviado_por: 'prof' | 'paciente'; observacao: string | null
+  peso: number | null; gordura_pct: number | null; massa_muscular_kg: number | null; agua_pct: number | null
+  gordura_visceral: number | null; tmb_kcal: number | null; cintura_cm: number | null; quadril_cm: number | null
+}
+export type Exame = ComArquivo & { id: string; titulo: string; data: string; notas: string | null; enviado_por: 'prof' | 'paciente' }
+export type Refeicao = { id: string; nome: string; horario: string | null; itens: string; substituicoes: string | null }
+export type Exercicio = { nome: string; series: string | null; repeticoes: string | null; carga: string | null; descanso: string | null; obs: string | null }
+export type Treino = { id: string; nome: string; dias: string | null; observacoes: string | null; exercicios: Exercicio[] }
+export type ItemBiblioteca = ComArquivo & {
+  id: string; tipo: 'receita' | 'material'; titulo: string; texto: string | null; link: string | null
+  paciente_id: string | null; paciente_nome: string | null; created_at: string
+}
+export type Mensagem = { id: number; autor: 'prof' | 'paciente'; texto: string; created_at: string }
+export type Atividade = {
+  data: string; passos: number | null; calorias: number | null; sono_min: number | null
+  fc_media: number | null; fc_repouso: number | null; origem: 'relogio' | 'manual'
+}
+export type Assinatura = {
+  plano: 'cliente' | 'profissional'; nome: string; valor: number; limite: number | null
+  status: 'teste' | 'ativa' | 'cancelada'; valida_ate: string; em_dia: boolean; cobranca_ativa: boolean
+}
+// FLAVIO - 30/12/26 - fim

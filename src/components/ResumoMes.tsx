@@ -288,7 +288,7 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
         </div>
       ) : resumo?.compartilhado ? (
         <div className="card space-y-4 p-4">
-          <h3 className="font-semibold">Avaliação {nomeProfissional ? `de ${nomeProfissional}` : 'do seu nutricionista'}</h3>
+          <h3 className="font-semibold">Avaliação {nomeProfissional ? `de ${nomeProfissional}` : 'do seu profissional'}</h3>
           {(resumo.cintura_cm || resumo.quadril_cm || resumo.gordura_pct) && (
             <div className="flex flex-wrap gap-4 text-sm">
               {resumo.cintura_cm && <span>Cintura: <b>{resumo.cintura_cm} cm</b></span>}
@@ -300,8 +300,8 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
             <div key={k}><div className="label">{label}</div><p className="whitespace-pre-wrap text-sm">{resumo[k]}</p></div>
           ))}
         </div>
-      ) : (
-        <p className="no-print text-center text-sm text-stone-500">A avaliação do seu nutricionista aparecerá aqui quando for compartilhada.</p>
+      ) : /* FLAVIO - 30/12/26: quem usa sozinho não tem avaliação de profissional */ paciente.profissional_id && (
+        <p className="no-print text-center text-sm text-stone-500">A avaliação do seu profissional aparecerá aqui quando for compartilhada.</p>
       )}
 
       {/* consultas do mês */}

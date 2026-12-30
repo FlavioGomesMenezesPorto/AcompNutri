@@ -77,7 +77,9 @@ const v = {
 /** O usuário logado é profissional? (lança 403 se não for) */
 async function exigirProfissional(req) {
   const p = await one('select * from profissionais where id = $1', [req.user.id])
-  if (!p) throw erro(403, 'Disponível apenas para nutricionistas.')
+  // FLAVIO - 30/12/26 - início
+  if (!p) throw erro(403, 'Disponível apenas para profissionais.')
+  // FLAVIO - 30/12/26 - fim
   return p
 }
 
@@ -95,8 +97,32 @@ async function acessoPaciente(req, pacienteId) {
 
 async function exigirProfDoPaciente(req, pacienteId) {
   const a = await acessoPaciente(req, pacienteId)
-  if (a.papel !== 'prof') throw erro(403, 'Apenas o nutricionista pode fazer isso.')
+  // FLAVIO - 30/12/26 - início
+  if (a.papel !== 'prof') throw erro(403, 'Apenas o profissional pode fazer isso.')
+  // FLAVIO - 30/12/26 - fim
   return a.paciente
 }
 
-module.exports = { HttpError, erro, hoje, mesParam, somarDias, v, exigirProfissional, acessoPaciente, exigirProfDoPaciente }
+// FLAVIO - 30/12/26 - início
+/** Áreas do app que o profissional pode esconder de cada cliente. */
+const MODULOS = ['bioimpedancia', 'dieta', 'treinos', 'exames', 'biblioteca', 'chat', 'atividade']
+
+/** acessoPaciente + respeita as áreas que o profissional escondeu do cliente. */
+async function acessoModulo(req, pacienteId, modulo) {
+  const a = await acessoPaciente(req, pacienteId)
+  if (a.papel === 'paciente' && a.paciente.modulos_ocultos.includes(modulo)) throw erro(403, 'Esta área não está liberada para você.')
+  return a
+}
+
+/** Quem monta dieta, treino e avaliação: o profissional, ou o cliente que usa o app sozinho. */
+const podeGerir = ({ papel, paciente }) => papel === 'prof' || paciente.profissional_id === null
+function exigirGestor(acesso) {
+  if (!podeGerir(acesso)) throw erro(403, 'Apenas o profissional pode fazer isso.')
+  return acesso.paciente
+}
+
+module.exports = {
+  HttpError, erro, hoje, mesParam, somarDias, v, exigirProfissional, acessoPaciente, exigirProfDoPaciente,
+  MODULOS, acessoModulo, podeGerir, exigirGestor,
+}
+// FLAVIO - 30/12/26 - fim

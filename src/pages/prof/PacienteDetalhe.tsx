@@ -14,12 +14,22 @@ import { PacienteModal } from '../../components/PacienteModal'
 import { ResumoMes } from '../../components/ResumoMes'
 import { CompromissoModal } from '../../components/CompromissoModal'
 import { ItemAgenda } from './Agenda'
+// FLAVIO - 30/12/26 - início
+import { AreaSaude, ICONES } from '../../components/saude/AreaSaude'
+import { MODULOS, TIPOS_PROF, type Modulo } from '../../lib/types'
+// FLAVIO - 30/12/26 - fim
 
-type Aba = 'habitos' | 'resumo' | 'consultas' | 'dados'
+// FLAVIO - 30/12/26 - início
+type Aba = 'habitos' | 'resumo' | 'consultas' | 'dados' | Modulo
+const AREAS = Object.keys(MODULOS) as Modulo[]
+// FLAVIO - 30/12/26 - fim
 const ABAS: { id: Aba; label: string; icon: typeof ListChecks }[] = [
   { id: 'habitos', label: 'Hábitos', icon: ListChecks },
   { id: 'resumo', label: 'Resumo do mês', icon: FileText },
   { id: 'consultas', label: 'Consultas', icon: CalendarDays },
+  // FLAVIO - 30/12/26 - início
+  ...AREAS.map((m) => ({ id: m, label: MODULOS[m], icon: ICONES[m] })),
+  // FLAVIO - 30/12/26 - fim
   { id: 'dados', label: 'Dados', icon: IdCard },
 ]
 
@@ -62,6 +72,17 @@ export default function PacienteDetalhe() {
     toast('Paciente excluído'); nav('/pacientes')
   }
 
+  // FLAVIO - 30/12/26 - início
+  /** Mostra ou esconde uma área no app do cliente */
+  async function alternarArea(m: Modulo) {
+    const atuais = p!.modulos_ocultos
+    const modulos_ocultos = atuais.includes(m) ? atuais.filter((x) => x !== m) : [...atuais, m]
+    const { data, error } = await tentar(api<Paciente>(`/pacientes/${p!.id}`, { method: 'PATCH', body: { modulos_ocultos } }))
+    if (error || !data) return toastErro(error)
+    setP(data)
+  }
+  // FLAVIO - 30/12/26 - fim
+
   const anos = idade(p.data_nascimento)
   const agora = new Date().toISOString()
   const proxima = [...consultas].reverse().find((c) => c.inicio >= agora && c.status === 'agendado')
@@ -92,7 +113,9 @@ export default function PacienteDetalhe() {
         </div>
       </div>
 
-      <div className="no-print mb-5 flex gap-1 overflow-x-auto border-b border-stone-200">
+      {/* FLAVIO - 30/12/26 - início: rola para o lado sem mostrar barra */}
+      <div className="no-print mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-stone-200 [scrollbar-width:none] lg:flex-wrap [&::-webkit-scrollbar]:hidden">
+      {/* FLAVIO - 30/12/26 - fim */}
         {ABAS.map(({ id: a, label, icon: I }) => (
           <button key={a} onClick={() => setAba(a)}
             className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition ${aba === a ? 'border-sage-600 text-sage-800' : 'border-transparent text-stone-500 hover:text-stone-800'}`}>
@@ -130,7 +153,7 @@ export default function PacienteDetalhe() {
 
       {aba === 'resumo' && (carregando ? <Spinner /> : (
         <ResumoMes paciente={p} mes={mes} habitos={habitos} registros={registros} editavel
-          nomeProfissional={profissional ? `${profissional.nome}${profissional.crn ? ` · CRN ${profissional.crn}` : ''}` : undefined} />
+          nomeProfissional={profissional ? `${profissional.nome}${profissional.crn ? ` · ${TIPOS_PROF[profissional.tipo].registro} ${profissional.crn}` : ''}` : undefined} /> /* FLAVIO - 30/12/26 */
       ))}
 
       {aba === 'consultas' && (
@@ -144,6 +167,27 @@ export default function PacienteDetalhe() {
           )}
         </div>
       )}
+
+      {/* FLAVIO - 30/12/26 - início */}
+      {AREAS.includes(aba as Modulo) && (
+        <>
+          {p.modulos_ocultos.includes(aba as Modulo) && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Esta área está escondida no app do cliente. Para mostrar, use a aba <b>Dados</b>.</p>}
+          <AreaSaude modulo={aba as Modulo} paciente={p} papel="prof" />
+        </>
+      )}
+      {aba === 'dados' && (
+        <div className="card mb-4 p-5">
+          <h2 className="font-semibold">O que o cliente vê no app</h2>
+          <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+            {AREAS.map((m) => (
+              <label key={m} className="flex items-center gap-2">
+                <input type="checkbox" className="accent-sage-600" checked={!p.modulos_ocultos.includes(m)} onChange={() => alternarArea(m)} />{MODULOS[m]}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      {/* FLAVIO - 30/12/26 - fim */}
 
       {aba === 'dados' && (
         <div className="card p-5">

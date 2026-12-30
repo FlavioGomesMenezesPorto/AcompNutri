@@ -36,6 +36,12 @@ services:
         sync: false
       - key: CORS_ORIGIN               # https://acompnutri.onrender.com,https://localhost
         sync: false
+      # FLAVIO - 30/12/26 - início
+      - key: ADMIN_EMAILS              # e-mail Google de quem abre o painel /admin
+        sync: false
+      - key: COBRANCA_ATIVA
+        value: "false"
+      # FLAVIO - 30/12/26 - fim
 
   - type: web
     name: acompnutri
