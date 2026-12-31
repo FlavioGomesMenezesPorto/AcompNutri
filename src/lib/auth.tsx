@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { sb, configurado } from './supabase'
-import type { Paciente, Profissional } from './types'
+// FLAVIO - 30/12/26 - início
+import type { Assinatura, Paciente, Profissional } from './types'
+// FLAVIO - 30/12/26 - fim
 import { barraStatus, ehApp, entrarGoogleNoApp, esconderSplash, iniciarNativo } from './nativo'
 import { fecharModalDoTopo } from '../components/ui'
 import { api } from './api'
@@ -14,6 +16,10 @@ type Ctx = {
   erro: string | null
   profissional: Profissional | null
   pacientes: Paciente[] // cadastros em que este usuário é o paciente
+  // FLAVIO - 30/12/26 - início
+  assinatura: Assinatura | null // null = não precisa de plano (é acompanhado por um profissional)
+  admin: boolean
+  // FLAVIO - 30/12/26 - fim
   recarregar: () => Promise<void>
   entrar: () => Promise<void>
   sair: () => Promise<void>
@@ -26,19 +32,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [papel, setPapel] = useState<Papel>(configurado ? 'carregando' : 'anonimo')
   const [profissional, setProfissional] = useState<Profissional | null>(null)
   const [pacientes, setPacientes] = useState<Paciente[]>([])
+  // FLAVIO - 30/12/26 - início
+  const [assinatura, setAssinatura] = useState<Assinatura | null>(null)
+  const [admin, setAdmin] = useState(false)
+  // FLAVIO - 30/12/26 - fim
 
   const [erro, setErro] = useState<string | null>(null)
 
   const carregarPerfil = useCallback(async (u: User | null) => {
     if (!u) {
       setProfissional(null); setPacientes([]); setPapel('anonimo')
+      // FLAVIO - 30/12/26 - início
+      setAssinatura(null); setAdmin(false)
+      // FLAVIO - 30/12/26 - fim
       return
     }
     try {
       // a API também liga o e-mail Google ao cadastro feito pelo nutricionista
-      const me = await api<{ papel: 'novo' | 'profissional' | 'paciente'; profissional: Profissional | null; pacientes: Paciente[] }>('/me')
+      const me = await api<{ papel: 'novo' | 'profissional' | 'paciente'; profissional: Profissional | null; pacientes: Paciente[]; assinatura?: Assinatura | null; admin?: boolean }>('/me') // FLAVIO - 30/12/26
       setProfissional(me.profissional)
       setPacientes(me.pacientes)
+      // FLAVIO - 30/12/26 - início
+      setAssinatura(me.assinatura ?? null); setAdmin(me.admin === true)
+      // FLAVIO - 30/12/26 - fim
       setErro(null)
       setPapel(me.papel)
     } catch (e) {
@@ -69,6 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     user, papel, erro, profissional, pacientes,
+    // FLAVIO - 30/12/26 - início
+    assinatura, admin,
+    // FLAVIO - 30/12/26 - fim
     recarregar: () => carregarPerfil(user),
     entrar: async () => {
       if (ehApp) {

@@ -1,4 +1,4 @@
-# Publicar o AcompNutri na Play Store
+# Publicar o AcompSaúde na Play Store
 
 Tudo o que a Play Console vai pedir, já pronto para copiar e colar.
 
@@ -36,7 +36,7 @@ Tudo o que a Play Console vai pedir, já pronto para copiar e colar.
 
 **Nome do app** (até 30 caracteres):
 ```
-AcompNutri
+AcompSaúde
 ```
 
 **Descrição curta** (até 80 caracteres):
@@ -46,7 +46,7 @@ Acompanhamento nutricional: hábitos, lembretes de dieta e água e diário do di
 
 **Descrição completa** (até 4000 caracteres):
 ```
-O AcompNutri conecta você ao seu nutricionista no dia a dia.
+O AcompSaúde conecta você ao seu nutricionista no dia a dia.
 
 PARA O PACIENTE
 • Marque todos os dias os hábitos do seu plano: dieta, água, treino, sono e o que mais o seu nutricionista definir — ou crie os seus.
@@ -69,7 +69,7 @@ Pequenas ações constroem grandes transformações.
 
 **Categoria:** Saúde e fitness
 **E-mail de contato:** (o mesmo da política de privacidade)
-**Site:** endereço do site do AcompNutri
+**Site:** endereço do site do AcompSaúde
 
 ---
 
@@ -87,7 +87,7 @@ O app exige login. Escolha **"Todas ou algumas funcionalidades estão restritas"
 **Não**, o app não contém anúncios.
 
 ### Classificação de conteúdo
-Questionário: categoria **Utilitário/Produtividade/Outros**; responda **Não** para violência, sexo, linguagem, drogas, apostas. Interação entre usuários: **Não** (não há chat).
+Questionário: categoria **Utilitário/Produtividade/Outros**; responda **Não** para violência, sexo, linguagem, drogas, apostas. Interação entre usuários: **Sim** (chat privado entre o profissional e o cliente dele). <!-- FLAVIO - 30/12/26 -->
 
 ### Público-alvo
 **18 anos ou mais.**
@@ -108,16 +108,24 @@ Marque **Nutrição e controle de peso** / **Bem-estar**. O app **não** é disp
 | Informações pessoais → Fotos (foto do perfil Google) | Sim | Não | Funcionalidade do app |
 | Saúde e fitness → Informações de saúde | Sim | Sim | Funcionalidade do app |
 | Saúde e fitness → Informações de condicionamento físico | Sim | Não | Funcionalidade do app |
+| Fotos e vídeos → Fotos (bioimpedância e exames) | Sim | Não | Funcionalidade do app |
+| Arquivos e documentos (PDF de exames) | Sim | Não | Funcionalidade do app |
+| Mensagens → Outras mensagens no app (chat) | Sim | Não | Funcionalidade do app |
+| Atividade no app → Interações (estatística de uso) | Sim | Sim | Análise, Funcionalidade do app |
 | Mensagens no app → Outras (diário/observações) | Sim | Não | Funcionalidade do app |
 | Calendário (consultas agendadas) | Sim | Não | Funcionalidade do app |
 
-Não marcar: localização, contatos, dados financeiros, identificadores do dispositivo, histórico de navegação, análise/publicidade.
+Não marcar: localização, contatos, dados financeiros, identificadores do dispositivo, histórico de navegação, publicidade.
 
 ### Exclusão de conta
 URL: `https://SEU-SITE/privacidade.html#excluir-conta`
 
 ### Permissões
 - **Notificações:** lembretes de refeição e água configurados pelo usuário.
+<!-- FLAVIO - 30/12/26 - início -->
+- **Health Connect (smartwatch):** leitura de passos, calorias ativas, sono, batimentos e batimentos em repouso. A Play Console pede uma **declaração própria** para cada um: explique que servem para o cliente e o profissional acompanharem a rotina. Sem a aprovação, a versão pode ser recusada.
+- **Assinatura:** antes de vender plano dentro do app, confira a regra de cobrança do Google Play.
+<!-- FLAVIO - 30/12/26 - fim -->
 - O app **não** usa "alarme exato" (removido de propósito: a Play só libera para despertador/agenda).
 
 ---

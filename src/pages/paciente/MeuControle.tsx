@@ -20,6 +20,15 @@ import { GradeHabitos, Legenda } from '../../components/GradeHabitos'
 import { ResumoMes } from '../../components/ResumoMes'
 import { HabitoModal } from '../../components/HabitoModal'
 import { ItemAgenda } from '../prof/Agenda'
+// FLAVIO - 30/12/26 - início
+import { Link } from 'react-router-dom'
+import { ArrowLeft, LayoutGrid, ShieldCheck, Trash2, UserCog } from 'lucide-react'
+import { AreaSaude, CartaoPlano, ICONES } from '../../components/saude/AreaSaude'
+import { Equipe } from '../../components/saude/Equipe'
+import { useNaoLidas } from '../../components/saude/Chat'
+import { PacienteModal } from '../../components/PacienteModal'
+import { MODULOS, type Modulo } from '../../lib/types'
+// FLAVIO - 30/12/26 - fim
 
 /** Tela do paciente/aluno: marca os hábitos, escreve observações e vê o resumo compartilhado. */
 export default function MeuControle() {
@@ -27,7 +36,21 @@ export default function MeuControle() {
   const [idx, setIdx] = useState(0)
   const paciente = pacientes[idx]!
   const [mes, setMes] = useState(new Date())
-  const [aba, setAba] = useState<'hoje' | 'mes' | 'resumo' | 'lembretes'>('hoje')
+  // FLAVIO - 30/12/26 - início
+  const [aba, setAba] = useState<'hoje' | 'mes' | 'resumo' | 'lembretes' | 'mais'>('hoje')
+  const { assinatura, admin, recarregar } = useAuth()
+  const [modulo, setModulo] = useState<Modulo | null>(null) // área aberta dentro de "Mais"
+  const [meusDados, setMeusDados] = useState(false)
+  const sozinho = !paciente.profissional_id
+  // sem profissional não há com quem conversar; com profissional, ele escolhe o que aparece
+  const modulos = (Object.keys(MODULOS) as Modulo[]).filter((m) => !paciente.modulos_ocultos.includes(m) && !(sozinho && m === 'chat'))
+  const naoLidas = useNaoLidas(pacientes.some((p) => p.profissional_id))
+
+  async function excluirTudo() {
+    if (!confirm('Excluir o seu cadastro e TODO o histórico (hábitos, medidas, fotos, exames, dieta e treinos)? Isso não pode ser desfeito.')) return
+    try { await api(`/pacientes/${paciente.id}`, { method: 'DELETE' }); await recarregar() } catch (e) { toastErro(e) }
+  }
+  // FLAVIO - 30/12/26 - fim
   const prof = paciente.profissional ?? null
   const [consultas, setConsultas] = useState<Compromisso[]>([])
   const { habitos, registros, carregando, carregar, alternar, definir } = useHabitosMes(paciente.id, mes)
@@ -83,22 +106,58 @@ export default function MeuControle() {
           <h1 className="text-2xl font-semibold tracking-tight">Olá, {paciente.nome.split(' ')[0]}!</h1>
           <p className="text-sm text-stone-500">{prof ? `Acompanhamento com ${prof.nome}` : 'Seu controle de hábitos'}</p>
           {pacientes.length > 1 && (
-            <select className="input mt-2 max-w-xs" value={idx} onChange={(e) => setIdx(Number(e.target.value))}>
+            <select className="input mt-2 max-w-xs" value={idx} onChange={(e) => { setIdx(Number(e.target.value)); setModulo(null) /* FLAVIO - 30/12/26 */ }}>
               {pacientes.map((p, i) => <option key={p.id} value={i}>Acompanhamento {i + 1}</option>)}
             </select>
           )}
         </div>
 
         <div className="no-print my-5 flex gap-1 rounded-xl bg-stone-100 p-1">
-          {([['hoje', 'Hoje', ListChecks], ['mes', 'Meu mês', CalendarDays], ['resumo', 'Resumo', FileText], ['lembretes', 'Lembretes', Bell]] as const).map(([id, label, I]) => (
-            <button key={id} onClick={() => { setAba(id); if (id === 'hoje') { setDia(hj); setMes(new Date()) } }}
+          {([['hoje', 'Hoje', ListChecks], ['mes', 'Meu mês', CalendarDays], ['resumo', 'Resumo', FileText], ['lembretes', 'Lembretes', Bell], ['mais', 'Mais', LayoutGrid]] as const) /* FLAVIO - 30/12/26: aba Mais */.map(([id, label, I]) => (
+            <button key={id} onClick={() => { setAba(id); setModulo(null); if (id === 'hoje') { setDia(hj); setMes(new Date()) } }}
               className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-medium transition sm:text-sm ${aba === id ? 'bg-white text-sage-800 shadow-sm' : 'text-stone-500'}`}>
               <I size={15} className="hidden shrink-0 min-[420px]:block" /><span className="truncate">{label}</span>
+              {id === 'mais' && naoLidas > 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-nao" aria-label="mensagem não lida" />}{/* FLAVIO - 30/12/26 */}
             </button>
           ))}
         </div>
 
-        {aba === 'lembretes' ? <Lembretes /> : carregando && !habitos.length ? <Spinner /> : aba === 'hoje' ? (
+        {/* FLAVIO - 30/12/26 - início */}
+        {!!paciente.convites && aba !== 'mais' && (
+          <button onClick={() => { setAba('mais'); setModulo(null) }} className="no-print mb-4 w-full rounded-lg bg-amber-50 p-3 text-left text-sm text-amber-800">
+            Outro profissional quer acompanhar você. <b>Ver pedido</b>
+          </button>
+        )}
+        {aba === 'mais' ? (modulo && modulos.includes(modulo) ? (
+          <div>
+            <button className="btn-ghost mb-3" onClick={() => setModulo(null)}><ArrowLeft size={15} />Voltar</button>
+            <AreaSaude key={paciente.id} modulo={modulo} paciente={paciente} papel="paciente" />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {modulos.map((m) => {
+                const I = ICONES[m]
+                return (
+                  <button key={m} onClick={() => setModulo(m)} className="card relative flex flex-col items-start gap-2 p-4 text-left font-medium transition hover:border-sage-400">
+                    <span className="rounded-lg bg-sage-100 p-2 text-sage-700"><I size={20} /></span>{MODULOS[m]}
+                    {m === 'chat' && naoLidas > 0 && <span className="chip absolute right-3 top-3 bg-nao text-white">{naoLidas}</span>}
+                  </button>
+                )
+              })}
+            </div>
+            {!sozinho && <Equipe key={paciente.id} pacienteId={paciente.id} papel="paciente" onMudou={recarregar} />}
+            {assinatura && <CartaoPlano a={assinatura} />}
+            {sozinho && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button className="btn-outline" onClick={() => setMeusDados(true)}><UserCog size={16} />Meus dados</button>
+                <button className="btn-danger" onClick={excluirTudo}><Trash2 size={16} />Excluir meu cadastro</button>
+              </div>
+            )}
+            {admin && <Link to="/admin" className="btn-outline w-full"><ShieldCheck size={16} />Administração do app</Link>}
+          </div>
+        )) :
+        /* FLAVIO - 30/12/26 - fim */ aba === 'lembretes' ? <Lembretes /> : carregando && !habitos.length ? <Spinner /> : aba === 'hoje' ? (
           <div className="space-y-5">
             <div className="card p-4">
               {/* navegação entre os dias */}
@@ -189,6 +248,9 @@ export default function MeuControle() {
       </main>
       <HabitoModal aberto={!!modal} onFechar={() => setModal(null)} pacienteId={paciente.id} habito={modal?.habito ?? null}
         proximaOrdem={habitos.length} onSalvo={carregar} />
+      {/* FLAVIO - 30/12/26 - início */}
+      <PacienteModal autonomo aberto={meusDados} onFechar={() => setMeusDados(false)} paciente={paciente} onSalvo={recarregar} />
+      {/* FLAVIO - 30/12/26 - fim */}
     </div>
   )
 }

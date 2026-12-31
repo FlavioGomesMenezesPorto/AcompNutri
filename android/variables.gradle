@@ -1,5 +1,7 @@
 ext {
-    minSdkVersion = 24
+    // FLAVIO - 30/12/26 - início
+    minSdkVersion = 26 // o Health Connect (smartwatch) exige Android 8 ou mais novo
+    // FLAVIO - 30/12/26 - fim
     compileSdkVersion = 36
     targetSdkVersion = 36
     androidxActivityVersion = '1.11.0'

@@ -5,7 +5,9 @@ const permitirHttp = process.env.CAP_ALLOW_HTTP === 'true'
 
 const config: CapacitorConfig = {
   appId: 'com.acompnutri.app',
-  appName: 'AcompNutri',
+  // FLAVIO - 30/12/26 - início
+  appName: 'AcompSaúde',
+  // FLAVIO - 30/12/26 - fim
   webDir: 'dist',
   ...(permitirHttp ? { server: { cleartext: true }, android: { allowMixedContent: true } } : {}),
   plugins: {

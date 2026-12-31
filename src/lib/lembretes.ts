@@ -44,9 +44,11 @@ export const temNotificacoes = () => ehApp && Capacitor.isPluginAvailable('Local
 export function explicarErro(e: unknown): string {
   const err = e as { code?: string; message?: string }
   const m = `${err?.code ?? ''} ${err?.message ?? String(e)}`
-  if (/LNOT-0005|not enabled/i.test(m)) return 'As notificações do AcompNutri estão desligadas no Android. Libere em Configurações → Apps → AcompNutri → Notificações.'
-  if (/LNOT-0018|exact alarm/i.test(m)) return 'Permita “Alarmes e lembretes” para o AcompNutri nas configurações do Android.'
-  if (/not implemented|unimplemented/i.test(m)) return 'Esta versão do app não tem lembretes. Instale a versão mais nova do AcompNutri.'
+  // FLAVIO - 30/12/26 - início
+  if (/LNOT-0005|not enabled/i.test(m)) return 'As notificações do AcompSaúde estão desligadas no Android. Libere em Configurações → Apps → AcompSaúde → Notificações.'
+  if (/LNOT-0018|exact alarm/i.test(m)) return 'Permita “Alarmes e lembretes” para o AcompSaúde nas configurações do Android.'
+  if (/not implemented|unimplemented/i.test(m)) return 'Esta versão do app não tem lembretes. Instale a versão mais nova do AcompSaúde.'
+  // FLAVIO - 30/12/26 - fim
   return `Não foi possível agendar os lembretes (${err?.code || err?.message || 'erro desconhecido'}).`
 }
 
@@ -124,7 +126,9 @@ export async function aplicarLembretes(c: ConfigLembretes) {
   const notifications = [
     ...c.refeicoes.filter((r) => r.ativo).slice(0, 100).map((r, i) =>
       agenda(ID_REFEICAO + i, r.hora, `🍽️ ${r.nome} · ${r.hora}`,
-        'Hora da refeição! Siga o seu plano alimentar e depois marque no AcompNutri como foi.')),
+        // FLAVIO - 30/12/26 - início
+        'Hora da refeição! Siga o seu plano alimentar e depois marque no AcompSaúde como foi.')),
+        // FLAVIO - 30/12/26 - fim
     ...(c.agua.ativo ? horariosAgua(c.agua).map((h, i) =>
       agenda(ID_AGUA + i, h, 'Hora de beber água 💧', 'Um copo agora ajuda a bater a meta do dia.')) : []),
   ]
@@ -152,7 +156,9 @@ export async function testarNotificacao() {
   }).catch(() => {})
   await LN.schedule({
     notifications: [{
-      id: ID_AGUA + 199, title: 'Teste do AcompNutri ✅', body: 'Se você está vendo isto, os lembretes estão funcionando.',
+      // FLAVIO - 30/12/26 - início
+      id: ID_AGUA + 199, title: 'Teste do AcompSaúde ✅', body: 'Se você está vendo isto, os lembretes estão funcionando.',
+      // FLAVIO - 30/12/26 - fim
       channelId: CANAL, smallIcon: 'ic_stat_lembrete', isExactNotification: false, schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
     }],
   })

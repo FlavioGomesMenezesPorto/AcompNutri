@@ -1,4 +1,4 @@
-# Banco + API do AcompNutri.
+# Banco + API do AcompSaúde.
 #   Só o banco (para desenvolver com "npm run dev" na pasta server):  docker compose up -d db
 #   Banco + API:                                                     docker compose up -d --build
 services:

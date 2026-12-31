@@ -34,10 +34,15 @@ export async function api<T = unknown>(caminho: string, { method = 'GET', body, 
     r = await fetch(`${BASE}/api${caminho}${qs}`, {
       method,
       headers: {
-        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        // FLAVIO - 30/12/26 - início
+        // foto/PDF vai como o próprio arquivo; o resto, como JSON
+        ...(body !== undefined ? { 'content-type': body instanceof Blob ? 'application/octet-stream' : 'application/json' } : {}),
+        // FLAVIO - 30/12/26 - fim
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      // FLAVIO - 30/12/26 - início
+      body: body instanceof Blob ? body : body !== undefined ? JSON.stringify(body) : undefined,
+      // FLAVIO - 30/12/26 - fim
     })
   } catch {
     throw new ApiError(0, 'Sem conexão com o servidor. Verifique sua internet.')
@@ -53,3 +58,18 @@ export async function api<T = unknown>(caminho: string, { method = 'GET', body, 
   }
   return json as T
 }
+
+// FLAVIO - 30/12/26 - início
+/** Baixa uma foto ou PDF guardado na API. */
+export async function baixarArquivo(id: string): Promise<Blob> {
+  const { data } = await sb.auth.getSession()
+  let r: Response
+  try {
+    r = await fetch(`${BASE}/api/arquivos/${id}`, { headers: { authorization: `Bearer ${data.session?.access_token ?? ''}` } })
+  } catch {
+    throw new ApiError(0, 'Sem conexão com o servidor. Verifique sua internet.')
+  }
+  if (!r.ok) throw new ApiError(r.status, 'Não foi possível abrir o arquivo.')
+  return r.blob()
+}
+// FLAVIO - 30/12/26 - fim

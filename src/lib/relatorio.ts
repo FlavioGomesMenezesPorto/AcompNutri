@@ -52,11 +52,13 @@ export async function gerarRelatorioPdf(d: DadosRelatorio) {
   // cabeçalho
   doc.setFillColor(...VERDE).rect(0, 0, 210, 26, 'F')
   doc.setTextColor(255).setFont('helvetica', 'normal').setFontSize(9)
-  doc.text('RELATÓRIO MENSAL · ACOMPNUTRI', L, 9)
+  // FLAVIO - 30/12/26 - início
+  doc.text('RELATÓRIO MENSAL · ACOMPSAÚDE', L, 9)
+  // FLAVIO - 30/12/26 - fim
   doc.setFont('helvetica', 'bold').setFontSize(16).text(d.paciente, L, 17)
   doc.setFont('helvetica', 'normal').setFontSize(10)
   doc.text(nomeMes(d.mes), 210 - L, 11, { align: 'right' })
-  if (d.profissional) doc.text(`Nutricionista: ${d.profissional}`, 210 - L, 17, { align: 'right' })
+  if (d.profissional) doc.text(`Profissional: ${d.profissional}`, 210 - L, 17, { align: 'right' }) // FLAVIO - 30/12/26
   y = 34
 
   // indicadores
@@ -222,12 +224,14 @@ export async function gerarPdfDia(d: DadosDia) {
 
   doc.setFillColor(...VERDE).rect(0, 0, 210, 26, 'F')
   doc.setTextColor(255).setFont('helvetica', 'normal').setFontSize(9)
-  doc.text('RESUMO DO DIA · ACOMPNUTRI', L, 9)
+  // FLAVIO - 30/12/26 - início
+  doc.text('RESUMO DO DIA · ACOMPSAÚDE', L, 9)
+  // FLAVIO - 30/12/26 - fim
   doc.setFont('helvetica', 'bold').setFontSize(16).text(d.paciente, L, 17)
   doc.setFont('helvetica', 'normal').setFontSize(10)
   const dataLonga = fmt(d.data, "EEEE, d 'de' MMMM 'de' yyyy")
   doc.text(dataLonga.charAt(0).toUpperCase() + dataLonga.slice(1), 210 - L, 11, { align: 'right' })
-  if (d.profissional) doc.text(`Nutricionista: ${d.profissional}`, 210 - L, 17, { align: 'right' })
+  if (d.profissional) doc.text(`Profissional: ${d.profissional}`, 210 - L, 17, { align: 'right' }) // FLAVIO - 30/12/26
   let y = 36
 
   const { ok, total } = placarDia(d.habitos, d.registros, d.data)

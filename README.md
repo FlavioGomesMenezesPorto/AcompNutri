@@ -1,4 +1,4 @@
-# AcompNutri
+# AcompSaúde
 
 Feito para meu dia a dia.
 
@@ -28,17 +28,43 @@ resumo do mês (privado até **Salvar e compartilhar**, com **Imprimir / PDF**) 
 **Paciente** — entra com o e-mail cadastrado e é vinculado automaticamente. Marca ✓/✗
 nos hábitos do dia, escreve observações e lê o resumo compartilhado.
 
+<!-- FLAVIO - 30/12/26 - início -->
+**Áreas do cliente** — bioimpedância (medidas, foto e gráfico), dieta, treinos, exames, receitas e materiais,
+chat e smartwatch. O profissional (nutricionista, personal ou médico) escolhe o que cada cliente vê, na aba **Dados**.
+
+**Atendimento em conjunto** — o profissional principal convida outro pelo e-mail Google (aba **Dados** do paciente) e o
+cliente autoriza no app. Os dois montam dieta, treinos e hábitos; cadastro, anotações privadas e avaliação do mês ficam só
+com o principal, e cada um tem a própria conversa. O cliente conta só no limite do principal.
+Rotas: `GET|POST /api/pacientes/:id/equipe` · `PATCH|DELETE …/equipe/:item`.
+
+**Usar sozinho** — no primeiro acesso, a pessoa escolhe "Usar sozinho" e registra tudo por conta própria.
+
+**Smartwatch** — o app Android lê passos, calorias, sono e batimentos do Health Connect (Conexão Saúde). Exige Android 8+.
+
+**Planos** — cliente sozinho R$ 10; profissional R$ 300, até 50 clientes ativos; quem é acompanhado não paga.
+O app **não recebe pagamentos**: a pessoa paga por fora e o dono confirma em `/admin`. Variáveis da API:
+
+| Variável | Padrão | Para que serve |
+|---|---|---|
+| `ADMIN_EMAILS` | vazio | e-mails Google que abrem `/admin`, separados por vírgula |
+| `COBRANCA_ATIVA` | `false` | com `true`, plano vencido só consulta e o limite de clientes passa a valer |
+| `PRECO_CLIENTE`, `PRECO_PROFISSIONAL`, `LIMITE_CLIENTES`, `DIAS_TESTE` | 10, 300, 50, 30 | valores dos planos |
+| `COTA_MB_PACIENTE`, `COTA_MB_PROFISSIONAL` | 20, 60 | espaço para fotos e PDFs, que ficam no banco |
+
+> O período de teste começa no primeiro acesso, mesmo com a cobrança desligada. Antes de ligar, renove em `/admin` quem não deve ser bloqueado.
+<!-- FLAVIO - 30/12/26 - fim -->
+
 ## 1. Criar o projeto Supabase novo (só login)
 
 1. https://supabase.com → **New project** → nome `acompnutri`, região **South America (São Paulo)**.
 2. **Login Google**
-   - Google Cloud → crie um projeto "AcompNutri" → **Tela de consentimento OAuth** (Externo, nome "AcompNutri")
+   - Google Cloud → crie um projeto "AcompSaúde" → **Tela de consentimento OAuth** (Externo, nome "AcompSaúde")
      → **Publicar app**.
    - **Credenciais → Criar ID do cliente OAuth → Aplicativo da Web**. Em *URIs de redirecionamento autorizados*:
      `https://SEU-PROJETO.supabase.co/auth/v1/callback`
    - Supabase → **Authentication → Sign In / Providers → Google** → ative, cole ID e chave secreta.
 3. Supabase → **Authentication → URL Configuration**
-   - **Site URL:** o endereço do site do AcompNutri (ex.: `https://acompnutri.vercel.app`), ou `http://localhost:5180` por enquanto
+   - **Site URL:** o endereço do site do AcompSaúde (ex.: `https://acompnutri.vercel.app`), ou `http://localhost:5180` por enquanto
    - **Redirect URLs:** adicione
      - `http://localhost:5180/**`
      - `com.acompnutri.app://**` ← o app Android
@@ -153,6 +179,12 @@ Todas as rotas exigem `Authorization: Bearer <token do Supabase>` (exceto `/api/
 - `GET|POST /api/pacientes` · `GET /api/pacientes/adesao` · `GET|PUT|PATCH|DELETE /api/pacientes/:id`
 - `GET|POST /api/pacientes/:id/habitos?mes=AAAA-MM` · `PUT|DELETE /api/habitos/:id` · `PUT /api/habitos/:id/registros/:data`
 - `GET|PUT /api/pacientes/:id/resumo?mes=` · `GET|PUT /api/pacientes/:id/observacoes?mes=`
+<!-- FLAVIO - 30/12/26 - início -->
+- `POST /api/me/autonomo` · `GET|POST /api/pacientes/:id/{medidas,exames,refeicoes,treinos}` · `PUT|DELETE …/:item`
+- `POST /api/pacientes/:id/arquivos` (corpo = o arquivo) · `GET /api/arquivos/:id`
+- `GET|PUT /api/pacientes/:id/atividade` · `GET|POST /api/pacientes/:id/mensagens` · `GET /api/mensagens` · `GET /api/mensagens/nao-lidas`
+- `GET|POST /api/biblioteca` · `DELETE /api/biblioteca/:id` · `GET /api/estatisticas` · `GET /api/admin` · `PUT /api/admin/assinaturas/:id`
+<!-- FLAVIO - 30/12/26 - fim -->
 - `GET /api/pacientes/:id/compromissos` · `GET|POST /api/compromissos` · `PUT|DELETE /api/compromissos/:id`
 
 ## Estrutura

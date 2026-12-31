@@ -52,7 +52,9 @@ export function Lembretes() {
     try {
       let p = permissao ?? await verificarPermissao()
       if (p === 'sem-plugin') {
-        toast('Horários salvos. Para eles tocarem, instale a versão mais nova do app AcompNutri.', true)
+        // FLAVIO - 30/12/26 - início
+        toast('Horários salvos. Para eles tocarem, instale a versão mais nova do app AcompSaúde.', true)
+        // FLAVIO - 30/12/26 - fim
       } else if (ehApp && total > 0 && p !== 'concedida') {
         p = await pedirPermissao()
         if (p !== 'concedida') toast('Horários salvos, mas o Android bloqueou as notificações. Libere nas configurações do app.', true)
@@ -75,19 +77,25 @@ export function Lembretes() {
       {!ehApp && (
         <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <Smartphone size={18} className="mt-0.5 shrink-0" />
-          <p>Os lembretes tocam no <b>app AcompNutri do celular (Android)</b>, mesmo com o app fechado. Pelo site você pode montar os horários, mas eles só valem no aparelho onde forem salvos.</p>
+          {/* FLAVIO - 30/12/26 - início */}
+          <p>Os lembretes tocam no <b>app AcompSaúde do celular (Android)</b>, mesmo com o app fechado. Pelo site você pode montar os horários, mas eles só valem no aparelho onde forem salvos.</p>
+          {/* FLAVIO - 30/12/26 - fim */}
         </div>
       )}
       {permissao === 'sem-plugin' && (
         <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <Smartphone size={18} className="mt-0.5 shrink-0" />
-          <p>Esta versão do app ainda não tem lembretes. Você pode montar os horários, mas eles só vão tocar depois de instalar a <b>versão mais nova do AcompNutri</b>.</p>
+          {/* FLAVIO - 30/12/26 - início */}
+          <p>Esta versão do app ainda não tem lembretes. Você pode montar os horários, mas eles só vão tocar depois de instalar a <b>versão mais nova do AcompSaúde</b>.</p>
+          {/* FLAVIO - 30/12/26 - fim */}
         </div>
       )}
       {ehApp && permissao === 'negada' && (
         <div className="flex gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
           <BellOff size={18} className="mt-0.5 shrink-0" />
-          <p>As notificações do AcompNutri estão bloqueadas. Abra <b>Configurações → Apps → AcompNutri → Notificações</b> e permita.</p>
+          {/* FLAVIO - 30/12/26 - início */}
+          <p>As notificações do AcompSaúde estão bloqueadas. Abra <b>Configurações → Apps → AcompSaúde → Notificações</b> e permita.</p>
+          {/* FLAVIO - 30/12/26 - fim */}
         </div>
       )}
 
