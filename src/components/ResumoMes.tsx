@@ -19,6 +19,7 @@ type Props = {
   registros: Record<string, StatusRegistro>
   editavel: boolean // profissional = true; paciente = false (só lê se compartilhado)
   nomeProfissional?: string
+  profConvidado?: boolean // FLAVIO - 30/12/26: profissional que atende em conjunto (lê, mas não avalia)
 }
 
 const CAMPOS_TEXTO = [
@@ -28,7 +29,7 @@ const CAMPOS_TEXTO = [
   ['metas_proximo_mes', 'Metas para o próximo mês', 'Ex.: manter 3L de água, incluir 2 porções de fruta…'],
 ] as const
 
-export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomeProfissional }: Props) {
+export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomeProfissional, profConvidado }: Props) {
   const chave = mesKey(mes)
   const [resumo, setResumo] = useState<ResumoMensal | null>(null)
   const [anterior, setAnterior] = useState<{ peso: number | null } | null>(null)
@@ -225,7 +226,7 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
           <span className="text-xs text-stone-500">{diasComDiario.length} {diasComDiario.length === 1 ? 'dia registrado' : 'dias registrados'}</span>
         </div>
         {diasComDiario.length === 0 ? (
-          <p className="text-sm text-stone-400">{editavel ? 'O paciente ainda não escreveu sobre nenhum dia deste mês.' : 'Você ainda não escreveu sobre nenhum dia deste mês. Use o “Como foi o seu dia?” na aba Hoje.'}</p>
+          <p className="text-sm text-stone-400">{editavel || profConvidado /* FLAVIO - 30/12/26 */ ? 'O paciente ainda não escreveu sobre nenhum dia deste mês.' : 'Você ainda não escreveu sobre nenhum dia deste mês. Use o “Como foi o seu dia?” na aba Hoje.'}</p>
         ) : (
           <ul className="divide-y divide-stone-100">
             {diasComDiario.map((o) => {
@@ -288,7 +289,7 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
         </div>
       ) : resumo?.compartilhado ? (
         <div className="card space-y-4 p-4">
-          <h3 className="font-semibold">Avaliação {nomeProfissional ? `de ${nomeProfissional}` : 'do seu profissional'}</h3>
+          <h3 className="font-semibold">Avaliação {profConvidado ? 'do profissional principal' /* FLAVIO - 30/12/26 */ : nomeProfissional ? `de ${nomeProfissional}` : 'do seu profissional'}</h3>
           {(resumo.cintura_cm || resumo.quadril_cm || resumo.gordura_pct) && (
             <div className="flex flex-wrap gap-4 text-sm">
               {resumo.cintura_cm && <span>Cintura: <b>{resumo.cintura_cm} cm</b></span>}
@@ -301,7 +302,7 @@ export function ResumoMes({ paciente, mes, habitos, registros, editavel, nomePro
           ))}
         </div>
       ) : /* FLAVIO - 30/12/26: quem usa sozinho não tem avaliação de profissional */ paciente.profissional_id && (
-        <p className="no-print text-center text-sm text-stone-500">A avaliação do seu profissional aparecerá aqui quando for compartilhada.</p>
+        <p className="no-print text-center text-sm text-stone-500">A avaliação do {profConvidado ? 'profissional principal' : 'seu profissional'} aparecerá aqui quando for compartilhada.</p>
       )}
 
       {/* consultas do mês */}

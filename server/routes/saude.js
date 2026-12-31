@@ -190,25 +190,31 @@ r.put('/:id/atividade', async (req, res) => {
 async function acessoChat(req) {
   const a = await acessoModulo(req, req.params.id, 'chat')
   if (!a.paciente.profissional_id) throw erro(400, 'O chat precisa de um profissional.')
-  return a
+  // cada profissional tem a própria conversa; o cliente escolhe com ?prof=<id> (padrão: o principal)
+  let prof = req.user.id
+  if (a.papel === 'paciente') {
+    prof = req.query.prof ? v.uuid(req.query.prof, 'profissional') : a.paciente.profissional_id
+    if (!await one('select 1 from acesso_prof where paciente_id = $1 and profissional_id = $2', [a.paciente.id, prof])) throw erro(404, 'Profissional não encontrado.')
+  }
+  return { ...a, prof }
 }
 
 /** Últimas 200 mensagens, ou só as novas com ?depois=<id>. Abrir a conversa marca como lida. */
 r.get('/:id/mensagens', async (req, res) => {
-  const { papel, paciente } = await acessoChat(req)
+  const { papel, paciente, prof } = await acessoChat(req)
   const depois = Number.isSafeInteger(Number(req.query.depois)) ? Number(req.query.depois) : 0
   const lista = await many(
-    `select id::int as id, autor, texto, created_at from mensagens where paciente_id = $1 and id > $2 order by mensagens.id desc limit 200`,
-    [paciente.id, depois])
-  await query('update mensagens set lida = true where paciente_id = $1 and autor <> $2 and not lida', [paciente.id, papel])
+    `select id::int as id, autor, texto, created_at from mensagens where paciente_id = $1 and id > $2 and profissional_id = $3 order by mensagens.id desc limit 200`,
+    [paciente.id, depois, prof])
+  await query('update mensagens set lida = true where paciente_id = $1 and autor <> $2 and profissional_id = $3 and not lida', [paciente.id, papel, prof])
   res.json(lista.reverse())
 })
 
 r.post('/:id/mensagens', async (req, res) => {
-  const { papel, paciente } = await acessoChat(req)
+  const { papel, paciente, prof } = await acessoChat(req)
   res.status(201).json(await one(
-    `insert into mensagens (paciente_id, autor, texto) values ($1, $2, $3) returning id::int as id, autor, texto, created_at`,
-    [paciente.id, papel, v.texto(req.body.texto, 'mensagem', { obrigatorio: true, max: 2000 })]))
+    `insert into mensagens (paciente_id, autor, texto, profissional_id) values ($1, $2, $3, $4) returning id::int as id, autor, texto, created_at`,
+    [paciente.id, papel, v.texto(req.body.texto, 'mensagem', { obrigatorio: true, max: 2000 }), prof]))
 })
 
 module.exports = r

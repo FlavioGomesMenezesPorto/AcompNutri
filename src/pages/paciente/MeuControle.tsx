@@ -24,6 +24,7 @@ import { ItemAgenda } from '../prof/Agenda'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, LayoutGrid, ShieldCheck, Trash2, UserCog } from 'lucide-react'
 import { AreaSaude, CartaoPlano, ICONES } from '../../components/saude/AreaSaude'
+import { Equipe } from '../../components/saude/Equipe'
 import { useNaoLidas } from '../../components/saude/Chat'
 import { PacienteModal } from '../../components/PacienteModal'
 import { MODULOS, type Modulo } from '../../lib/types'
@@ -122,6 +123,11 @@ export default function MeuControle() {
         </div>
 
         {/* FLAVIO - 30/12/26 - início */}
+        {!!paciente.convites && aba !== 'mais' && (
+          <button onClick={() => { setAba('mais'); setModulo(null) }} className="no-print mb-4 w-full rounded-lg bg-amber-50 p-3 text-left text-sm text-amber-800">
+            Outro profissional quer acompanhar você. <b>Ver pedido</b>
+          </button>
+        )}
         {aba === 'mais' ? (modulo && modulos.includes(modulo) ? (
           <div>
             <button className="btn-ghost mb-3" onClick={() => setModulo(null)}><ArrowLeft size={15} />Voltar</button>
@@ -140,6 +146,7 @@ export default function MeuControle() {
                 )
               })}
             </div>
+            {!sozinho && <Equipe key={paciente.id} pacienteId={paciente.id} papel="paciente" onMudou={recarregar} />}
             {assinatura && <CartaoPlano a={assinatura} />}
             {sozinho && (
               <div className="grid gap-2 sm:grid-cols-2">

@@ -67,7 +67,7 @@ app.get('/api/health', async (req, res) => {
 app.use('/api/me', requireAuth, require('./routes/me'))
 // FLAVIO - 30/12/26 - início
 app.use('/api/admin', requireAuth, exigirAdmin, require('./routes/admin'))
-app.use('/api/pacientes', requireAuth, exigirAssinatura, require('./routes/pacientes'), require('./routes/saude'))
+app.use('/api/pacientes', requireAuth, exigirAssinatura, require('./routes/pacientes'), require('./routes/saude'), require('./routes/equipe'))
 app.use('/api/habitos', requireAuth, exigirAssinatura, require('./routes/habitos'))
 app.use('/api/compromissos', requireAuth, exigirAssinatura, require('./routes/compromissos'))
 app.use('/api/biblioteca', requireAuth, exigirAssinatura, require('./routes/biblioteca'))
@@ -94,7 +94,9 @@ app.use((err, req, res, next) => {
 async function start() {
   await waitForDatabase()
   await migrate()
-  return app.listen(port, () => console.log(`API do AcompNutri em http://localhost:${port}`))
+  // FLAVIO - 30/12/26 - início
+  return app.listen(port, () => console.log(`API do AcompSaúde em http://localhost:${port}`))
+  // FLAVIO - 30/12/26 - fim
 }
 
 if (require.main === module) {

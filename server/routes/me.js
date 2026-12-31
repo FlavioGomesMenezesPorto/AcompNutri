@@ -12,11 +12,18 @@ r.get('/', async (req, res) => {
   // liga esta conta Google aos cadastros de paciente feitos com o mesmo e-mail
   await query('update pacientes set user_id = $1 where user_id is null and email = $2', [req.user.id, req.user.email])
 
+  // FLAVIO - 30/12/26 - início: liga os convites de atendimento em conjunto feitos para este e-mail
+  await query(
+    `update equipe set profissional_id = $1 where profissional_id is null and email = $2
+        and exists (select 1 from profissionais where id = $1)`, [req.user.id, req.user.email])
+  // FLAVIO - 30/12/26 - fim
+
   const profissional = await one('select * from profissionais where id = $1', [req.user.id])
   const pacientes = await many(
     // FLAVIO - 30/12/26 - início: aceita cliente sem profissional e informa o tipo do profissional
     `select p.*, case when pr.id is null then null
-              else json_build_object('nome', pr.nome, 'crn', pr.crn, 'tipo', pr.tipo) end as profissional
+              else json_build_object('nome', pr.nome, 'crn', pr.crn, 'tipo', pr.tipo) end as profissional,
+            (select count(*)::int from equipe e where e.paciente_id = p.id and not e.autorizado) as convites
        from pacientes p left join profissionais pr on pr.id = p.profissional_id
     -- FLAVIO - 30/12/26 - fim
       where p.user_id = $1 and p.ativo

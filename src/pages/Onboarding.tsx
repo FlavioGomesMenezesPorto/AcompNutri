@@ -50,7 +50,9 @@ export default function Onboarding() {
           <Marca />
           <button className="btn-ghost text-xs" onClick={sair}><LogOut size={14} />Sair</button>
         </div>
-        <h1 className="mt-6 text-xl font-semibold">Olá{nome ? `, ${nome.split(' ')[0]}` : ''}! Como você vai usar o AcompNutri?</h1>
+        {/* FLAVIO - 30/12/26 - início */}
+        <h1 className="mt-6 text-xl font-semibold">Olá{nome ? `, ${nome.split(' ')[0]}` : ''}! Como você vai usar o AcompSaúde?</h1>
+        {/* FLAVIO - 30/12/26 - fim */}
         <p className="mt-1 text-sm text-stone-500">Conectado como {user?.email}</p>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">{/* FLAVIO - 30/12/26 */}

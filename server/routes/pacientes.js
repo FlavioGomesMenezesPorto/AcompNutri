@@ -4,7 +4,7 @@ const { Router } = require('express')
 const { one, many, query } = require('../db')
 const { v, erro, hoje, mesParam, somarDias, exigirProfissional, acessoPaciente, exigirProfDoPaciente } = require('../util')
 // FLAVIO - 30/12/26 - início
-const { MODULOS, exigirGestor } = require('../util')
+const { MODULOS, exigirGestor, exigirTitular } = require('../util')
 const { exigirVaga } = require('../assinatura')
 // FLAVIO - 30/12/26 - fim
 
@@ -28,10 +28,16 @@ function dadosPaciente(b) {
 r.get('/', async (req, res) => {
   await exigirProfissional(req)
   const soAtivos = req.query.ativos === '1'
-  res.json(await many(
-    `select * from pacientes where profissional_id = $1 ${soAtivos ? 'and ativo' : ''} order by nome`,
+  // FLAVIO - 30/12/26 - início: inclui os clientes atendidos em conjunto (sem as anotações do principal)
+  const lista = await many(
+    `select p.*, a.titular, pr.nome as titular_nome from acesso_prof a
+       join pacientes p on p.id = a.paciente_id join profissionais pr on pr.id = p.profissional_id
+      where a.profissional_id = $1 ${soAtivos ? 'and p.ativo' : ''} order by p.nome`,
     [req.user.id],
-  ))
+  )
+  for (const p of lista) if (!p.titular) p.observacoes = null
+  res.json(lista)
+  // FLAVIO - 30/12/26 - fim
 })
 
 /** Adesão aos hábitos no mês atual, por paciente ativo: { [id]: % | null } */
@@ -44,11 +50,12 @@ r.get('/adesao', async (req, res) => {
      select h.paciente_id,
             count(*) filter (where r.status = 'ok')::int as ok,
             count(*)::int as total
-       from pacientes p
+       -- FLAVIO - 30/12/26: clientes próprios e em conjunto
+       from acesso_prof a join pacientes p on p.id = a.paciente_id
        join habitos h on h.paciente_id = p.id
        join dias on dias.d >= h.inicio and (h.fim is null or dias.d <= h.fim)
        left join registros_habito r on r.habito_id = h.id and r.data = dias.d
-      where p.profissional_id = $1 and p.ativo
+      where a.profissional_id = $1 and p.ativo
       group by h.paciente_id`,
     [req.user.id, ini, hj],
   )
@@ -73,13 +80,14 @@ r.post('/', async (req, res) => {
 
 r.get('/:id', async (req, res) => {
   // FLAVIO - 30/12/26 - início
-  res.json(exigirGestor(await acessoPaciente(req, req.params.id)))
+  const a = await acessoPaciente(req, req.params.id)
+  res.json({ ...exigirGestor(a), titular: a.titular })
   // FLAVIO - 30/12/26 - fim
 })
 
 r.put('/:id', async (req, res) => {
   // FLAVIO - 30/12/26 - início
-  const atual = exigirGestor(await acessoPaciente(req, req.params.id))
+  const atual = exigirTitular(await acessoPaciente(req, req.params.id))
   const d = dadosPaciente(req.body)
   // quem usa sozinho fica sempre ligado ao próprio e-mail de login
   if (!atual.profissional_id) d.email = atual.email
@@ -92,6 +100,9 @@ r.put('/:id', async (req, res) => {
       where id = $1 returning *`,
     [atual.id, d.nome, d.email, d.telefone, d.data_nascimento, d.altura_cm, d.peso_inicial, d.objetivo, d.observacoes],
   )
+  // FLAVIO - 30/12/26 - início: outra pessoa passa a ser o cliente, então as autorizações voltam a pedir confirmação
+  if (desvincular) await query('update equipe set autorizado = false where paciente_id = $1', [atual.id])
+  // FLAVIO - 30/12/26 - fim
   res.json(p)
 })
 
@@ -112,7 +123,7 @@ r.patch('/:id', async (req, res) => {
 
 r.delete('/:id', async (req, res) => {
   // FLAVIO - 30/12/26 - início
-  const atual = exigirGestor(await acessoPaciente(req, req.params.id))
+  const atual = exigirTitular(await acessoPaciente(req, req.params.id))
   // FLAVIO - 30/12/26 - fim
   await query('delete from pacientes where id = $1', [atual.id])
   res.status(204).end()
@@ -154,19 +165,30 @@ r.post('/:id/habitos', async (req, res) => {
   res.status(201).json(h)
 })
 
+// FLAVIO - 30/12/26 - início
+/** Um profissional vê as consultas do outro, mas não as anotações delas. */
+function esconderNotas(req, papel, consultas) {
+  if (papel === 'prof') for (const c of consultas) if (c.profissional_id !== req.user.id) c.notas = null
+  return consultas
+}
+// FLAVIO - 30/12/26 - fim
+
 /* ================= resumo do mês ================= */
 
 r.get('/:id/resumo', async (req, res) => {
-  const { papel, paciente } = await acessoPaciente(req, req.params.id)
+  // FLAVIO - 30/12/26 - início: o profissional convidado, como o paciente, só vê a avaliação já compartilhada
+  const { papel, titular, paciente } = await acessoPaciente(req, req.params.id)
+  const soCompartilhado = papel === 'paciente' || !titular
+  // FLAVIO - 30/12/26 - fim
   const { inicio, fim } = mesParam(req.query.mes)
   const anterior = new Date(inicio + 'T00:00:00Z'); anterior.setUTCMonth(anterior.getUTCMonth() - 1)
 
   let resumo = await one('select * from resumos_mensais where paciente_id = $1 and mes = $2', [paciente.id, inicio])
   // o paciente só vê o resumo do profissional depois de compartilhado
-  if (papel === 'paciente' && resumo && !resumo.compartilhado) resumo = null
+  if (soCompartilhado && resumo && !resumo.compartilhado) resumo = null
 
   const ant = await one(
-    `select peso from resumos_mensais where paciente_id = $1 and mes = $2 ${papel === 'paciente' ? 'and compartilhado' : ''}`,
+    `select peso from resumos_mensais where paciente_id = $1 and mes = $2 ${soCompartilhado ? 'and compartilhado' : ''}`,
     [paciente.id, anterior.toISOString().slice(0, 10)],
   )
   const obs = await one('select texto from observacoes_mes where paciente_id = $1 and mes = $2', [paciente.id, inicio])
@@ -177,12 +199,13 @@ r.get('/:id/resumo', async (req, res) => {
       order by inicio`,
     [paciente.id, inicio, fim, process.env.APP_TIMEZONE || 'America/Sao_Paulo'],
   )
+  esconderNotas(req, papel, consultas) // FLAVIO - 30/12/26 
   res.json({ resumo, peso_anterior: ant?.peso ?? null, observacoes: obs?.texto ?? '', consultas })
 })
 
 r.put('/:id/resumo', async (req, res) => {
   // FLAVIO - 30/12/26 - início
-  const paciente = exigirGestor(await acessoPaciente(req, req.params.id))
+  const paciente = exigirTitular(await acessoPaciente(req, req.params.id))
   // FLAVIO - 30/12/26 - fim
   const { inicio } = mesParam(req.query.mes)
   const b = req.body
@@ -268,15 +291,17 @@ r.put('/:id/diario/:data', async (req, res) => {
 /* ================= consultas do paciente ================= */
 
 r.get('/:id/compromissos', async (req, res) => {
-  const { paciente } = await acessoPaciente(req, req.params.id)
+  const { paciente, papel } = await acessoPaciente(req, req.params.id) // FLAVIO - 30/12/26 
   const futuros = req.query.futuros === '1'
   const limite = Math.min(Number(req.query.limite) || 200, 500)
-  res.json(await many(
+  // FLAVIO - 30/12/26 - início
+  res.json(esconderNotas(req, papel, await many(
+  // FLAVIO - 30/12/26 - fim
     `select * from compromissos where paciente_id = $1
        ${futuros ? "and inicio >= now() and status <> 'cancelado'" : ''}
       order by inicio ${futuros ? 'asc' : 'desc'} limit $2`,
     [paciente.id, limite],
-  ))
+  )))
 })
 
 module.exports = r

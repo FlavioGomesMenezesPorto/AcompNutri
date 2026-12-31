@@ -29,6 +29,8 @@ export type Paciente = {
   created_at: string
   // FLAVIO - 30/12/26 - início
   profissional?: { nome: string; crn: string | null; tipo: TipoProfissional } | null // vem em /me para o paciente
+  convites?: number // profissionais esperando a autorização do cliente (vem em /me)
+  titular?: boolean; titular_nome?: string // titular false = atendo em conjunto com o profissional principal
   // FLAVIO - 30/12/26 - fim
 }
 
@@ -147,7 +149,11 @@ export type Exercicio = { nome: string; series: string | null; repeticoes: strin
 export type Treino = { id: string; nome: string; dias: string | null; observacoes: string | null; exercicios: Exercicio[] }
 export type ItemBiblioteca = ComArquivo & {
   id: string; tipo: 'receita' | 'material'; titulo: string; texto: string | null; link: string | null
-  paciente_id: string | null; paciente_nome: string | null; created_at: string
+  profissional_id: string | null; paciente_id: string | null; paciente_nome: string | null; created_at: string
+}
+export type MembroEquipe = {
+  id: string | null; profissional_id: string | null; nome: string | null; tipo: TipoProfissional | null; email: string | null
+  titular: boolean; autorizado: boolean; nao_lidas: number
 }
 export type Mensagem = { id: number; autor: 'prof' | 'paciente'; texto: string; created_at: string }
 export type Atividade = {

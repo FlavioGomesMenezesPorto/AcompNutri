@@ -61,6 +61,9 @@ export default function Pacientes() {
                       <div className="flex items-center gap-2">
                         <span className="truncate font-medium">{p.nome}</span>
                         {!p.ativo && <span className="chip bg-stone-100 text-stone-500">arquivado</span>}
+                        {/* FLAVIO - 30/12/26 - início */}
+                        {p.titular === false && <span className="chip bg-stone-100 text-stone-600">com {p.titular_nome}</span>}
+                        {/* FLAVIO - 30/12/26 - fim */}
                         {p.user_id && <span className="chip bg-sage-50 text-sage-700" title="O paciente já entrou no app"><Smartphone size={11} />no app</span>}
                       </div>
                       <div className="truncate text-xs text-stone-500">

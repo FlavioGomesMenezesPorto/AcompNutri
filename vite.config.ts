@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
-    // App instalável no computador (Chrome/Edge → "Instalar AcompNutri").
+    // App instalável no computador (Chrome/Edge → "Instalar AcompSaúde").
     // No APK (mode android) não entra: lá os arquivos já vêm dentro do app.
     mode !== 'android' &&
       VitePWA({
@@ -16,8 +16,10 @@ export default defineConfig(({ mode }) => ({
         includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'AcompNutri',
-          short_name: 'AcompNutri',
+          // FLAVIO - 30/12/26 - início
+          name: 'AcompSaúde',
+          short_name: 'AcompSaúde',
+          // FLAVIO - 30/12/26 - fim
           description: 'Acompanhamento nutricional: hábitos, diário e resumos entre o paciente e o nutricionista.',
           lang: 'pt-BR',
           start_url: '/',

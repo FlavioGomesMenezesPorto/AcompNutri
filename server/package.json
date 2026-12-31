@@ -2,7 +2,7 @@
   "name": "acompnutri-server",
   "version": "1.0.0",
   "private": true,
-  "description": "API do AcompNutri (Express + PostgreSQL). O Supabase é usado só para o login.",
+  "description": "API do AcompSaúde (Express + PostgreSQL). O Supabase é usado só para o login.",
   "main": "index.js",
   "scripts": {
     "dev": "node --watch index.js",

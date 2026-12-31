@@ -17,7 +17,9 @@ async function dados(req) {
   if (fim && fim < inicio) throw erro(400, 'O fim não pode ser antes do início.')
   let paciente_id = null
   if (b.paciente_id) {
-    const p = await one('select id from pacientes where id = $1 and profissional_id = $2', [v.uuid(b.paciente_id, 'paciente'), req.user.id])
+    // FLAVIO - 30/12/26 - início
+    const p = await one('select paciente_id as id from acesso_prof where paciente_id = $1 and profissional_id = $2', [v.uuid(b.paciente_id, 'paciente'), req.user.id])
+    // FLAVIO - 30/12/26 - fim
     if (!p) throw erro(400, 'Paciente não encontrado.')
     paciente_id = p.id
   }

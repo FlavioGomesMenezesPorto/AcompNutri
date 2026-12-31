@@ -1,4 +1,4 @@
-# Publicar o AcompNutri na Play Store
+# Publicar o AcompSaúde na Play Store
 
 Tudo o que a Play Console vai pedir, já pronto para copiar e colar.
 
@@ -36,7 +36,7 @@ Tudo o que a Play Console vai pedir, já pronto para copiar e colar.
 
 **Nome do app** (até 30 caracteres):
 ```
-AcompNutri
+AcompSaúde
 ```
 
 **Descrição curta** (até 80 caracteres):
@@ -46,7 +46,7 @@ Acompanhamento nutricional: hábitos, lembretes de dieta e água e diário do di
 
 **Descrição completa** (até 4000 caracteres):
 ```
-O AcompNutri conecta você ao seu nutricionista no dia a dia.
+O AcompSaúde conecta você ao seu nutricionista no dia a dia.
 
 PARA O PACIENTE
 • Marque todos os dias os hábitos do seu plano: dieta, água, treino, sono e o que mais o seu nutricionista definir — ou crie os seus.
@@ -69,7 +69,7 @@ Pequenas ações constroem grandes transformações.
 
 **Categoria:** Saúde e fitness
 **E-mail de contato:** (o mesmo da política de privacidade)
-**Site:** endereço do site do AcompNutri
+**Site:** endereço do site do AcompSaúde
 
 ---
 

@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react'
 import { BookOpen, ChefHat, ExternalLink, FileText, Plus, Trash2 } from 'lucide-react'
 import { api } from '../../lib/api'
+import { useAuth } from '../../lib/auth'
 import { enviarArquivo } from '../../lib/arquivos'
 import type { ItemBiblioteca, Paciente } from '../../lib/types'
 import { Campo, Modal, Spinner, Vazio, toast, toastErro, txt } from '../ui'
@@ -10,6 +11,9 @@ import { Botoes, CampoArquivo, Secao, VerArquivo, useLista } from './comum'
 
 export function Biblioteca({ pacienteId, gestor, pacientes }: { pacienteId?: string; gestor: boolean; pacientes?: Paciente[] }) {
   const { lista, carregar } = useLista<ItemBiblioteca>(pacienteId ? `/biblioteca?paciente=${pacienteId}` : '/biblioteca')
+  const { profissional } = useAuth()
+  // em conjunto, cada profissional só apaga o que ele mesmo publicou
+  const meu = (x: ItemBiblioteca) => !x.profissional_id || x.profissional_id === profissional?.id
   const [filtro, setFiltro] = useState<'todos' | 'receita' | 'material'>('todos')
   const [novo, setNovo] = useState(false)
   const fechar = useCallback(() => setNovo(false), [])
@@ -37,7 +41,7 @@ export function Biblioteca({ pacienteId, gestor, pacientes }: { pacienteId?: str
                   <div className="font-medium">{x.titulo}</div>
                   {gestor && x.paciente_nome && <div className="text-xs text-stone-500">só para {x.paciente_nome}</div>}
                 </div>
-                {gestor && <button className="btn-danger !p-1.5" onClick={() => excluir(x)} aria-label={`Excluir ${x.titulo}`}><Trash2 size={14} /></button>}
+                {gestor && meu(x) && <button className="btn-danger !p-1.5" onClick={() => excluir(x)} aria-label={`Excluir ${x.titulo}`}><Trash2 size={14} /></button>}
               </div>
               {x.texto && <p className="mt-2 whitespace-pre-wrap text-stone-700">{x.texto}</p>}
               {(x.link || x.arquivo_id) && (

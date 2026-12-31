@@ -26,7 +26,9 @@ export function Marca({ className = '' }: { className?: string }) {
   return (
     <div className={`flex items-center gap-2 ${className}`}>
       <div className="rounded-lg bg-sage-600 p-1.5 text-white"><Leaf size={16} /></div>
-      <span className="text-[15px] font-semibold tracking-tight">Acomp<span className="text-sage-600">Nutri</span></span>
+      {/* FLAVIO - 30/12/26 - início */}
+      <span className="text-[15px] font-semibold tracking-tight">Acomp<span className="text-sage-600">Saúde</span></span>
+      {/* FLAVIO - 30/12/26 - fim */}
     </div>
   )
 }

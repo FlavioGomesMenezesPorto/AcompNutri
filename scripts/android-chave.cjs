@@ -38,7 +38,7 @@ function perguntarSenha(texto) {
 }
 
 ;(async () => {
-  console.log('Chave de assinatura do AcompNutri para a Play Store.\n')
+  console.log('Chave de assinatura do AcompSaúde para a Play Store.\n')
   const senha = await perguntarSenha('Crie uma senha (mínimo 8 caracteres, sem aspas nem barra): ')
   if (senha.length < 8 || /["'\\]/.test(senha)) { console.error('✗ Senha curta ou com aspas/barra.'); process.exit(1) }
   if ((await perguntarSenha('Repita a senha: ')) !== senha) { console.error('✗ As senhas não conferem.'); process.exit(1) }

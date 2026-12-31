@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">AcompNutri</string>
-    <string name="title_activity_main">AcompNutri</string>
+    <string name="app_name">AcompSaúde</string>
+    <string name="title_activity_main">AcompSaúde</string>
     <string name="package_name">com.acompnutri.app</string>
     <string name="custom_url_scheme">com.acompnutri.app</string>
     <!-- FLAVIO - 30/12/26 - início: política mostrada na tela de permissões do Health Connect -->

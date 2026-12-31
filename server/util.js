@@ -90,7 +90,13 @@ async function exigirProfissional(req) {
 async function acessoPaciente(req, pacienteId) {
   v.uuid(pacienteId, 'paciente')
   const p = await one('select * from pacientes where id = $1', [pacienteId])
-  if (p && p.profissional_id === req.user.id) return { papel: 'prof', paciente: p }
+  // FLAVIO - 30/12/26 - início: titular = profissional principal; convidado autorizado pelo cliente entra com titular: false
+  if (p && p.profissional_id === req.user.id) return { papel: 'prof', titular: true, paciente: p }
+  if (p && await one('select 1 from acesso_prof where paciente_id = $1 and profissional_id = $2', [p.id, req.user.id])) {
+    p.observacoes = null // anotações privadas do principal
+    return { papel: 'prof', titular: false, paciente: p }
+  }
+  // FLAVIO - 30/12/26 - fim
   if (p && p.user_id === req.user.id && p.ativo) return { papel: 'paciente', paciente: p }
   throw erro(404, 'Paciente não encontrado.')
 }
@@ -98,7 +104,7 @@ async function acessoPaciente(req, pacienteId) {
 async function exigirProfDoPaciente(req, pacienteId) {
   const a = await acessoPaciente(req, pacienteId)
   // FLAVIO - 30/12/26 - início
-  if (a.papel !== 'prof') throw erro(403, 'Apenas o profissional pode fazer isso.')
+  if (a.papel !== 'prof' || !a.titular) throw erro(403, 'Apenas o profissional principal pode fazer isso.')
   // FLAVIO - 30/12/26 - fim
   return a.paciente
 }
@@ -121,8 +127,14 @@ function exigirGestor(acesso) {
   return acesso.paciente
 }
 
+/** Cadastro, avaliação do mês e exclusão: só o profissional principal, ou o cliente que usa sozinho. */
+function exigirTitular(acesso) {
+  if (acesso.papel === 'prof' && !acesso.titular) throw erro(403, 'Apenas o profissional principal pode fazer isso.')
+  return exigirGestor(acesso)
+}
+
 module.exports = {
   HttpError, erro, hoje, mesParam, somarDias, v, exigirProfissional, acessoPaciente, exigirProfDoPaciente,
-  MODULOS, acessoModulo, podeGerir, exigirGestor,
+  MODULOS, acessoModulo, podeGerir, exigirGestor, exigirTitular,
 }
 // FLAVIO - 30/12/26 - fim

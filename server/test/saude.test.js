@@ -133,6 +133,62 @@ test('chat: troca de mensagens, não lidas e privacidade', async () => {
   assert.equal((await B('GET', `/api/pacientes/${pid}/mensagens`)).status, 404)
 })
 
+test('atendimento em conjunto: só com autorização do cliente, e com limites', async () => {
+  const eq = `/api/pacientes/${pid}/equipe`
+  assert.equal((await B('POST', eq, { email: beto.email })).status, 404)
+  assert.equal((await A('POST', eq, { email: maria.email })).status, 400)
+  const conv = (await A('POST', eq, { email: beto.email })).body
+  assert.equal(conv.autorizado, false); assert.equal((await A('POST', eq, { email: beto.email })).status, 409)
+  // convidado ainda não vê nada, e o principal não autoriza no lugar do cliente
+  assert.equal((await B('GET', `/api/pacientes/${pid}`)).status, 404)
+  assert.equal((await B('GET', '/api/pacientes')).body.length, 0)
+  assert.equal((await A('PATCH', `${eq}/${conv.id}`)).status, 403)
+  assert.equal((await M('GET', '/api/me')).body.pacientes[0].convites, 1)
+  assert.equal((await M('PATCH', `${eq}/${conv.id}`)).status, 200)
+  // agora vê, sem as anotações privadas; monta treino, mas não mexe no cadastro
+  const p = (await B('GET', `/api/pacientes/${pid}`)).body
+  assert.equal(p.titular, false); assert.equal(p.observacoes, null)
+  const l = (await B('GET', '/api/pacientes')).body
+  assert.equal(l[0].observacoes, null); assert.equal(l[0].titular_nome, 'Ana Nutri')
+  const antes = (await A('GET', `/api/pacientes/${pid}/treinos`)).body.length
+  assert.equal((await B('POST', `/api/pacientes/${pid}/treinos`, { nome: 'Do Beto', exercicios: [{ nome: 'Remada' }] })).status, 201)
+  assert.equal((await A('GET', `/api/pacientes/${pid}/treinos`)).body.length, antes + 1)
+  assert.equal((await B('PUT', `/api/pacientes/${pid}`, { nome: 'X Y' })).status, 403)
+  assert.equal((await B('PATCH', `/api/pacientes/${pid}`, { ativo: false })).status, 403)
+  assert.equal((await B('DELETE', `/api/pacientes/${pid}`)).status, 403)
+  assert.equal((await B('PUT', `/api/pacientes/${pid}/resumo?mes=2026-12`, {})).status, 403)
+  assert.equal((await B('POST', eq, { email: 'outro@exemplo.com' })).status, 403)
+  // avaliação não compartilhada e anotações das consultas ficam com quem escreveu
+  await A('PUT', `/api/pacientes/${pid}/resumo?mes=2026-01`, { resumo: 'rascunho', compartilhado: false })
+  assert.equal((await B('GET', `/api/pacientes/${pid}/resumo?mes=2026-01`)).body.resumo, null)
+  const c = (await A('POST', '/api/compromissos', { titulo: 'Retorno', inicio: '2026-01-10T12:00:00Z', paciente_id: pid, notas: 'só da Ana' })).body
+  const visto = (await B('GET', `/api/pacientes/${pid}/compromissos`)).body.find((x) => x.id === c.id)
+  assert.equal(visto.notas, null); assert.equal((await B('GET', `/api/pacientes/${pid}/resumo?mes=2026-01`)).body.consultas[0].notas, null)
+  // conversas separadas
+  assert.equal((await B('GET', `/api/pacientes/${pid}/mensagens`)).body.length, 0)
+  await M('POST', `/api/pacientes/${pid}/mensagens?prof=${beto.id}`, { texto: 'Oi, Beto' })
+  assert.equal((await B('GET', '/api/mensagens/nao-lidas')).body.total, 1); assert.equal((await A('GET', '/api/mensagens/nao-lidas')).body.total, 0)
+  assert.ok(!(await A('GET', `/api/pacientes/${pid}/mensagens`)).body.some((m) => m.texto === 'Oi, Beto'))
+  assert.equal((await M('GET', `/api/pacientes/${pid}/mensagens?prof=${dono.id}`)).status, 404)
+  // materiais dos dois aparecem para o cliente
+  await B('POST', '/api/biblioteca', { tipo: 'material', titulo: 'Guia do Beto', texto: 'x' })
+  assert.ok((await M('GET', `/api/biblioteca?paciente=${pid}`)).body.some((x) => x.titulo === 'Guia do Beto'))
+  assert.equal((await B('GET', '/api/estatisticas')).body.clientes.length, 1)
+  // o cliente remove e o acesso acaba na hora
+  assert.equal((await M('DELETE', `${eq}/${conv.id}`)).status, 204)
+  assert.equal((await B('GET', `/api/pacientes/${pid}`)).status, 404)
+  assert.equal((await B('GET', '/api/mensagens/nao-lidas')).body.total, 0)
+  assert.ok(!(await M('GET', `/api/biblioteca?paciente=${pid}`)).body.some((x) => x.titulo === 'Guia do Beto'))
+  // convite antes de o profissional ter conta é ligado no primeiro acesso dele
+  const N = cliente(pessoa('nova@exemplo.com', 'Nova'))
+  const c2 = (await M('POST', eq, { email: 'Nova@exemplo.com' })).body
+  assert.equal(c2.autorizado, true)
+  await N('POST', '/api/me/profissional', { nome: 'Nova', tipo: 'medico' }); await N('GET', '/api/me')
+  assert.equal((await N('GET', `/api/pacientes/${pid}`)).status, 200)
+  assert.equal((await N('DELETE', `${eq}/${c2.id}`)).status, 204) // o convidado pode sair
+  assert.equal((await N('GET', `/api/pacientes/${pid}`)).status, 404)
+})
+
 test('receitas e materiais: para todos ou para um cliente; arquivo só para quem pode ver', async () => {
   const outro = (await A('POST', '/api/pacientes', { nome: 'Outro' })).body.id
   const arq = (await A('POST', '/api/biblioteca/arquivos', PNG)).body.id
@@ -176,7 +232,7 @@ test('estatísticas do profissional e painel do administrador', async () => {
   assert.equal((await M('GET', '/api/estatisticas')).status, 403)
   assert.equal((await A('GET', '/api/admin')).status, 404)
   const adm = (await D('GET', '/api/admin')).body
-  assert.equal(adm.profissionais, 2); assert.equal(adm.sozinhos, 1)
+  assert.equal(adm.profissionais, 3); assert.equal(adm.sozinhos, 1)
 })
 
 test('cobrança ligada: vencido só lê, administrador reativa, limite de clientes', async () => {

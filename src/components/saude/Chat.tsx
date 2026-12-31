@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Send } from 'lucide-react'
 import { api } from '../../lib/api'
 import { fmt } from '../../lib/datas'
-import type { Mensagem } from '../../lib/types'
+import type { MembroEquipe, Mensagem } from '../../lib/types'
 import { Spinner, toastErro } from '../ui'
+import { useLista } from './comum'
 
 /** Avisa os contadores de não lidas para se atualizarem. */
 export const avisarLidas = () => window.dispatchEvent(new Event('mensagens-lidas'))
@@ -23,7 +24,35 @@ export function useNaoLidas(ativo = true) {
   return total
 }
 
-export function Chat({ pacienteId, papel, comQuem }: { pacienteId: string; papel: 'prof' | 'paciente'; comQuem: string }) {
+/** Lado do cliente: escolhe com qual dos profissionais quer falar. */
+export function ChatDoCliente({ pacienteId }: { pacienteId: string }) {
+  const { lista, carregar } = useLista<MembroEquipe>(`/pacientes/${pacienteId}/equipe`)
+  const [escolhido, setEscolhido] = useState<string | null>(null)
+  useEffect(() => {
+    window.addEventListener('mensagens-lidas', carregar)
+    return () => window.removeEventListener('mensagens-lidas', carregar)
+  }, [carregar])
+  if (!lista) return <Spinner />
+  const equipe = lista.filter((m) => m.autorizado && m.profissional_id)
+  const atual = equipe.find((m) => m.profissional_id === escolhido) ?? equipe[0]
+  if (!atual) return null
+  return (
+    <>
+      {equipe.length > 1 && (
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {equipe.map((m) => (
+            <button key={m.profissional_id} aria-pressed={m === atual} onClick={() => setEscolhido(m.profissional_id)} className={`chip !px-3 !py-1.5 ${m === atual ? 'bg-sage-600 text-white' : 'bg-white text-stone-600'}`}>
+              {m.nome}{m !== atual && m.nao_lidas > 0 && <span className="h-2 w-2 rounded-full bg-nao" aria-label="mensagem não lida" />}
+            </button>
+          ))}
+        </div>
+      )}
+      <Chat key={atual.profissional_id} pacienteId={pacienteId} papel="paciente" profId={atual.profissional_id!} comQuem={atual.nome ?? 'o profissional'} />
+    </>
+  )
+}
+
+export function Chat({ pacienteId, papel, comQuem, profId }: { pacienteId: string; papel: 'prof' | 'paciente'; comQuem: string; profId?: string }) {
   const [msgs, setMsgs] = useState<Mensagem[] | null>(null)
   const [texto, setTexto] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -43,7 +72,7 @@ export function Chat({ pacienteId, papel, comQuem }: { pacienteId: string; papel
     const buscar = async () => {
       if (document.visibilityState !== 'visible') return
       try {
-        const novas = await api<Mensagem[]>(`/pacientes/${pacienteId}/mensagens`, { query: { depois: ultimo.current } })
+        const novas = await api<Mensagem[]>(`/pacientes/${pacienteId}/mensagens`, { query: { depois: ultimo.current, prof: profId } })
         if (!vivo) return
         if (novas.length) ultimo.current = Math.max(ultimo.current, novas[novas.length - 1]!.id)
         juntar(novas); avisou = false
@@ -54,7 +83,7 @@ export function Chat({ pacienteId, papel, comQuem }: { pacienteId: string; papel
     const t = setInterval(buscar, 8000)
     document.addEventListener('visibilitychange', buscar)
     return () => { vivo = false; clearInterval(t); document.removeEventListener('visibilitychange', buscar) }
-  }, [pacienteId, papel])
+  }, [pacienteId, papel, profId])
   useEffect(() => { caixa.current?.scrollTo({ top: caixa.current.scrollHeight }) }, [msgs?.length])
 
   async function enviar(e: React.FormEvent) {
@@ -62,7 +91,7 @@ export function Chat({ pacienteId, papel, comQuem }: { pacienteId: string; papel
     const t = texto.trim()
     if (!t || enviando) return
     setEnviando(true)
-    try { juntar([await api<Mensagem>(`/pacientes/${pacienteId}/mensagens`, { method: 'POST', body: { texto: t } })]); setTexto('') } catch (err) { toastErro(err) } finally { setEnviando(false) }
+    try { juntar([await api<Mensagem>(`/pacientes/${pacienteId}/mensagens`, { method: 'POST', query: { prof: profId }, body: { texto: t } })]); setTexto('') } catch (err) { toastErro(err) } finally { setEnviando(false) }
   }
 
   return (

@@ -80,7 +80,9 @@ function Marca({ claro = false }: { claro?: boolean }) {
     <div className="flex items-center gap-2">
       <div className={`rounded-xl p-2 ${claro ? 'bg-white/15 text-white' : 'bg-sage-600 text-white'}`}><Leaf size={18} /></div>
       <span className={`text-lg font-semibold tracking-tight ${claro ? 'text-white' : ''}`}>
-        Acomp<span className={claro ? 'text-sage-200' : 'text-sage-600'}>Nutri</span>
+        {/* FLAVIO - 30/12/26 - início */}
+        Acomp<span className={claro ? 'text-sage-200' : 'text-sage-600'}>Saúde</span>
+        {/* FLAVIO - 30/12/26 - fim */}
       </span>
     </div>
   )
@@ -233,7 +235,9 @@ export function TelaCarregando() {
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-sage-600 px-6 text-center text-white">
       <div className="animate-pulse rounded-2xl bg-white/15 p-4"><Leaf size={36} /></div>
-      <span className="text-xl font-semibold tracking-tight">Acomp<span className="text-sage-200">Nutri</span></span>
+      {/* FLAVIO - 30/12/26 - início */}
+      <span className="text-xl font-semibold tracking-tight">Acomp<span className="text-sage-200">Saúde</span></span>
+      {/* FLAVIO - 30/12/26 - fim */}
       <p className={`max-w-xs text-sm text-sage-100 transition-opacity duration-500 ${demorando ? 'opacity-100' : 'opacity-0'}`}>
         Conectando ao servidor… na primeira vez do dia isso pode levar até 1 minuto.
       </p>

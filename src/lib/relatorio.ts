@@ -52,7 +52,9 @@ export async function gerarRelatorioPdf(d: DadosRelatorio) {
   // cabeçalho
   doc.setFillColor(...VERDE).rect(0, 0, 210, 26, 'F')
   doc.setTextColor(255).setFont('helvetica', 'normal').setFontSize(9)
-  doc.text('RELATÓRIO MENSAL · ACOMPNUTRI', L, 9)
+  // FLAVIO - 30/12/26 - início
+  doc.text('RELATÓRIO MENSAL · ACOMPSAÚDE', L, 9)
+  // FLAVIO - 30/12/26 - fim
   doc.setFont('helvetica', 'bold').setFontSize(16).text(d.paciente, L, 17)
   doc.setFont('helvetica', 'normal').setFontSize(10)
   doc.text(nomeMes(d.mes), 210 - L, 11, { align: 'right' })
@@ -222,7 +224,9 @@ export async function gerarPdfDia(d: DadosDia) {
 
   doc.setFillColor(...VERDE).rect(0, 0, 210, 26, 'F')
   doc.setTextColor(255).setFont('helvetica', 'normal').setFontSize(9)
-  doc.text('RESUMO DO DIA · ACOMPNUTRI', L, 9)
+  // FLAVIO - 30/12/26 - início
+  doc.text('RESUMO DO DIA · ACOMPSAÚDE', L, 9)
+  // FLAVIO - 30/12/26 - fim
   doc.setFont('helvetica', 'bold').setFontSize(16).text(d.paciente, L, 17)
   doc.setFont('helvetica', 'normal').setFontSize(10)
   const dataLonga = fmt(d.data, "EEEE, d 'de' MMMM 'de' yyyy")

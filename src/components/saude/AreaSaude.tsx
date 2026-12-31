@@ -5,7 +5,7 @@ import type { Assinatura, Modulo, Paciente } from '../../lib/types'
 import { AtividadeRelogio } from './AtividadeRelogio'
 import { Biblioteca } from './Biblioteca'
 import { Bioimpedancia } from './Bioimpedancia'
-import { Chat } from './Chat'
+import { Chat, ChatDoCliente } from './Chat'
 import { Dieta } from './Dieta'
 import { Exames } from './Exames'
 import { Treinos } from './Treinos'
@@ -23,21 +23,30 @@ export function AreaSaude({ modulo, paciente, papel }: { modulo: Modulo; pacient
     case 'treinos': return <Treinos {...p} />
     case 'exames': return <Exames {...p} />
     case 'biblioteca': return <Biblioteca {...p} />
-    case 'chat': return <Chat {...p} comQuem={papel === 'prof' ? paciente.nome : paciente.profissional?.nome ?? 'o profissional'} />
+    case 'chat': return papel === 'prof' ? <Chat {...p} comQuem={paciente.nome} /> : <ChatDoCliente pacienteId={paciente.id} />
     case 'atividade': return <AtividadeRelogio {...p} />
   }
 }
 
 export function CartaoPlano({ a }: { a: Assinatura }) {
   const valor = a.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  // FLAVIO - 30/12/26 - início: na fase de testes (cobrança desligada) não mostra preço nem limite
+  if (!a.cobranca_ativa) {
+    return (
+      <div className="card p-4 text-sm">
+        <div className="flex items-center gap-2 font-semibold"><CreditCard size={16} className="text-sage-600" />Fase de testes</div>
+        <p className="mt-1 text-stone-600">O AcompSaúde está gratuito. Use à vontade: não há nada a pagar.</p>
+      </div>
+    )
+  }
+  // FLAVIO - 30/12/26 - fim
   return (
-    <div className={`card p-4 text-sm ${a.cobranca_ativa && !a.em_dia ? '!border-nao' : ''}`}>
+    <div className={`card p-4 text-sm ${!a.em_dia ? '!border-nao' : ''}`}>
       <div className="flex items-center gap-2 font-semibold"><CreditCard size={16} className="text-sage-600" />Plano {a.nome}</div>
       <p className="mt-1 text-stone-600">{valor} por mês{a.limite ? `, até ${a.limite} clientes ativos` : ''}.</p>
       <p className="mt-1 text-stone-500">
-        {!a.cobranca_ativa ? 'A cobrança ainda não começou: use à vontade.'
-          : a.em_dia ? `${a.status === 'teste' ? 'Período de teste' : 'Em dia'} até ${fmt(a.valida_ate, 'dd/MM/yyyy')}.`
-            : 'Seu plano venceu. Você continua vendo seus dados, mas não consegue registrar nada novo.'}
+        {a.em_dia ? `${a.status === 'teste' ? 'Período de teste' : 'Em dia'} até ${fmt(a.valida_ate, 'dd/MM/yyyy')}.`
+          : 'Seu plano venceu. Você continua vendo seus dados, mas não consegue registrar nada novo.'}
       </p>
     </div>
   )

@@ -24,7 +24,7 @@ r.get('/', async (req, res) => {
   if (req.query.paciente) {
     const { paciente: p } = await acessoModulo(req, req.query.paciente, 'biblioteca')
     return res.json(p.profissional_id
-      ? await many(`${COM_ARQUIVO} where b.profissional_id = $1 and (b.paciente_id is null or b.paciente_id = $2) order by b.created_at desc`, [p.profissional_id, p.id])
+      ? await many(`${COM_ARQUIVO} where b.profissional_id in (select profissional_id from acesso_prof where paciente_id = $1) and (b.paciente_id is null or b.paciente_id = $1) order by b.created_at desc`, [p.id])
       : await many(`${COM_ARQUIVO} where b.profissional_id is null and b.paciente_id = $1 order by b.created_at desc`, [p.id]))
   }
   const a = await autor(req)
@@ -41,7 +41,7 @@ r.post('/', async (req, res) => {
   const b = req.body
   let paciente_id = a.prof ? null : a.id
   if (a.prof && b.paciente_id) {
-    const p = await one('select id from pacientes where id = $1 and profissional_id = $2', [v.uuid(b.paciente_id, 'paciente'), a.id])
+    const p = await one('select paciente_id as id from acesso_prof where paciente_id = $1 and profissional_id = $2', [v.uuid(b.paciente_id, 'paciente'), a.id])
     if (!p) throw erro(400, 'Paciente não encontrado.')
     paciente_id = p.id
   }

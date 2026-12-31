@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { MonitorDown } from 'lucide-react'
 import { ehApp } from '../lib/nativo'
 
-/* "Instalar AcompNutri" no computador (Chrome/Edge). O navegador avisa com o evento
+/* "Instalar AcompSaúde" no computador (Chrome/Edge). O navegador avisa com o evento
    beforeinstallprompt quando o site pode ser instalado; guardamos esse aviso e o botão
    só aparece enquanto ele existir (some depois de instalado e dentro do próprio app). */
 

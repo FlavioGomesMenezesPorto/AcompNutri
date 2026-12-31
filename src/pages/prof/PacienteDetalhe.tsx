@@ -16,6 +16,7 @@ import { CompromissoModal } from '../../components/CompromissoModal'
 import { ItemAgenda } from './Agenda'
 // FLAVIO - 30/12/26 - início
 import { AreaSaude, ICONES } from '../../components/saude/AreaSaude'
+import { Equipe } from '../../components/saude/Equipe'
 import { MODULOS, TIPOS_PROF, type Modulo } from '../../lib/types'
 // FLAVIO - 30/12/26 - fim
 
@@ -81,6 +82,7 @@ export default function PacienteDetalhe() {
     if (error || !data) return toastErro(error)
     setP(data)
   }
+  const convidado = p.titular === false // atendo em conjunto: o cadastro é do profissional principal
   // FLAVIO - 30/12/26 - fim
 
   const anos = idade(p.data_nascimento)
@@ -109,7 +111,7 @@ export default function PacienteDetalhe() {
         </div>
         <div className="flex gap-2">
           <button className="btn-outline" onClick={() => setAgendar(null)}><CalendarPlus size={16} />Agendar</button>
-          <button className="btn-outline" onClick={() => setEditar(true)}><Pencil size={15} />Editar</button>
+          {!convidado && <button className="btn-outline" onClick={() => setEditar(true)}><Pencil size={15} />Editar</button>}{/* FLAVIO - 30/12/26 */}
         </div>
       </div>
 
@@ -152,7 +154,7 @@ export default function PacienteDetalhe() {
       ))}
 
       {aba === 'resumo' && (carregando ? <Spinner /> : (
-        <ResumoMes paciente={p} mes={mes} habitos={habitos} registros={registros} editavel
+        <ResumoMes paciente={p} mes={mes} habitos={habitos} registros={registros} editavel={!convidado} profConvidado={convidado}
           nomeProfissional={profissional ? `${profissional.nome}${profissional.crn ? ` · ${TIPOS_PROF[profissional.tipo].registro} ${profissional.crn}` : ''}` : undefined} /> /* FLAVIO - 30/12/26 */
       ))}
 
@@ -163,7 +165,7 @@ export default function PacienteDetalhe() {
             <button className="btn-primary" onClick={() => setAgendar(null)}><CalendarPlus size={16} />Agendar</button>
           </div>
           {consultas.length === 0 ? <Vazio icone={<CalendarDays />} titulo="Nenhuma consulta registrada" /> : (
-            <ul className="space-y-2">{consultas.map((c) => <ItemAgenda key={c.id} c={c} mostrarData onClick={() => setAgendar(c)} />)}</ul>
+            <ul className="space-y-2">{consultas.map((c) => <ItemAgenda key={c.id} c={c} mostrarData onClick={c.profissional_id === profissional?.id ? () => setAgendar(c) : undefined} />)}</ul>
           )}
         </div>
       )}
@@ -175,7 +177,8 @@ export default function PacienteDetalhe() {
           <AreaSaude modulo={aba as Modulo} paciente={p} papel="prof" />
         </>
       )}
-      {aba === 'dados' && (
+      {aba === 'dados' && p.ativo && <div className="mb-4"><Equipe pacienteId={p.id} papel="prof" titular={!convidado} meuId={profissional?.id} onSaiu={() => nav('/pacientes')} /></div>}
+      {aba === 'dados' && !convidado && (
         <div className="card mb-4 p-5">
           <h2 className="font-semibold">O que o cliente vê no app</h2>
           <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -199,13 +202,15 @@ export default function PacienteDetalhe() {
             <Dado l="Peso inicial" v={p.peso_inicial && `${p.peso_inicial.toLocaleString('pt-BR')} kg`} />
             <Dado l="Em acompanhamento desde" v={fmt(p.created_at, 'dd/MM/yyyy')} />
             <Dado l="Objetivo" v={p.objetivo} className="sm:col-span-2" />
-            <Dado l="Anotações" v={p.observacoes} className="sm:col-span-2" />
+            {!convidado && <Dado l="Anotações" v={p.observacoes} className="sm:col-span-2" />}{/* FLAVIO - 30/12/26 */}
           </dl>
-          <div className="mt-6 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
+          {/* FLAVIO - 30/12/26 - início */}
+          {!convidado && <div className="mt-6 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
             <button className="btn-outline" onClick={() => setEditar(true)}><Pencil size={15} />Editar dados</button>
             <button className="btn-ghost" onClick={arquivar}>{p.ativo ? <><Archive size={15} />Arquivar</> : <><ArchiveRestore size={15} />Reativar</>}</button>
             <button className="btn-danger" onClick={excluir}><Trash2 size={15} />Excluir</button>
-          </div>
+          </div>}
+          {/* FLAVIO - 30/12/26 - fim */}
         </div>
       )}
 

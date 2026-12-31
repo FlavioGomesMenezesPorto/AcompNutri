@@ -1,5 +1,5 @@
 -- =========================================================
--- ACOMPNUTRI — banco de dados da API própria (PostgreSQL 13+)
+-- ACOMPSAÚDE — banco de dados da API própria (PostgreSQL 13+)
 -- Aplicado automaticamente quando a API inicia (idempotente).
 -- O Supabase só faz o login: o "id" de usuarios é o id da conta
 -- no Supabase Auth (claim "sub" do token).
@@ -219,9 +219,31 @@ create table if not exists biblioteca (
 create index if not exists biblioteca_prof_idx     on biblioteca (profissional_id);
 create index if not exists biblioteca_paciente_idx on biblioteca (paciente_id);
 
+-- profissionais que cuidam do mesmo cliente junto com o principal (pacientes.profissional_id).
+-- Só valem depois que o cliente autoriza.
+create table if not exists equipe (
+  id              uuid primary key default gen_random_uuid(),
+  paciente_id     uuid not null references pacientes on delete cascade,
+  email           text not null check (email = lower(email)),
+  profissional_id uuid references profissionais on delete cascade, -- vazio até ele criar a conta
+  autorizado      boolean not null default false,
+  created_at      timestamptz not null default now(),
+  unique (paciente_id, email)
+);
+create index if not exists equipe_prof_idx on equipe (profissional_id);
+
+-- quem pode ver cada cliente: o principal e os convidados autorizados
+create or replace view acesso_prof as
+  select id as paciente_id, profissional_id, true as titular from pacientes where profissional_id is not null
+  union all
+  select e.paciente_id, e.profissional_id, false from equipe e join pacientes p on p.id = e.paciente_id
+   where e.autorizado and e.profissional_id is not null and e.profissional_id <> p.profissional_id and p.ativo;
+
+-- cada profissional tem a própria conversa com o cliente
 create table if not exists mensagens (
   id          bigint generated always as identity primary key,
   paciente_id uuid not null references pacientes on delete cascade,
+  profissional_id uuid not null references profissionais on delete cascade,
   autor       text not null check (autor in ('prof', 'paciente')),
   texto       text not null check (char_length(texto) between 1 and 2000),
   lida        boolean not null default false,

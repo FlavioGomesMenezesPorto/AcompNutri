@@ -22,15 +22,16 @@ r.get('/', async (req, res) => {
     `with uso as (${USO})
      select p.id, p.nome, p.user_id is not null as no_app, u.ultimo_acesso, max(uso.data) as ultimo_registro,
             count(uso.data) filter (where uso.data between $2 and $3)::int as dias_com_uso
-       from pacientes p left join usuarios u on u.id = p.user_id left join uso on uso.paciente_id = p.id
-      where p.profissional_id = $1 and p.ativo
+       from acesso_prof ac join pacientes p on p.id = ac.paciente_id left join usuarios u on u.id = p.user_id left join uso on uso.paciente_id = p.id
+      where ac.profissional_id = $1 and p.ativo
       group by p.id, u.ultimo_acesso order by dias_com_uso desc, p.nome`, [req.user.id, de, ate])
   const porDia = await many(
     `with uso as (${USO})
      select d::date as data, count(p.id)::int as clientes
        from generate_series($2::date, $3::date, interval '1 day') d
        left join uso on uso.data = d::date
-       left join pacientes p on p.id = uso.paciente_id and p.profissional_id = $1 and p.ativo
+       left join pacientes p on p.id = uso.paciente_id and p.ativo
+            and exists (select 1 from acesso_prof ac where ac.paciente_id = p.id and ac.profissional_id = $1)
       group by d order by d`, [req.user.id, de, ate])
   res.json({ clientes, por_dia: porDia })
 })
